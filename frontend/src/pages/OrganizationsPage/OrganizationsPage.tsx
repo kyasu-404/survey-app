@@ -135,6 +135,15 @@ function OrganizationEditModal({
 }
 
 const ORGANIZATIONS_PER_PAGE = 100;
+const ORGANIZATION_NUMBER_COLLATOR = new Intl.Collator("ru", { numeric: true });
+
+function compareOrganizationNumbers(left: EducationOrganization, right: EducationOrganization) {
+  const leftNumber = left.number?.trim();
+  const rightNumber = right.number?.trim();
+  if (!leftNumber) return rightNumber ? 1 : 0;
+  if (!rightNumber) return -1;
+  return ORGANIZATION_NUMBER_COLLATOR.compare(leftNumber, rightNumber);
+}
 
 export default function OrganizationsPage() {
   const { profile } = useAuth();
@@ -160,7 +169,10 @@ export default function OrganizationsPage() {
     queryFn: ({ signal }) => getOrganizations(undefined, signal),
     staleTime: 30_000,
   });
-  const organizations = organizationsQuery.data ?? [];
+  const organizations = useMemo(
+    () => [...(organizationsQuery.data ?? [])].sort(compareOrganizationNumbers),
+    [organizationsQuery.data],
+  );
   const filteredOrganizations = useMemo(
     () => filter === "all"
       ? organizations

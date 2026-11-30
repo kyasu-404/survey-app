@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { EducationOrganization } from "../../entities/organization/types";
 import OrganizationsPage from "./OrganizationsPage";
 
 const {
@@ -43,13 +44,14 @@ vi.mock("../../entities/organization/xlsx", () => ({
   parseOrganizationsXlsx,
 }));
 
-const organizations = [
+const organizations: EducationOrganization[] = [
   {
     id: "org-1",
     organization_type: "school",
     number: "123",
     alias: "ГБОУ",
     email: "school@example.ru",
+    is_archived: false,
     created_at: "2026-08-03T00:00:00.000Z",
     updated_at: "2026-08-03T00:00:00.000Z",
   },
@@ -59,6 +61,7 @@ const organizations = [
     number: null,
     alias: "ДДТ",
     email: "ddt@example.ru",
+    is_archived: false,
     created_at: "2026-08-03T00:00:00.000Z",
     updated_at: "2026-08-03T00:00:00.000Z",
   },
@@ -103,18 +106,52 @@ describe("OrganizationsPage", () => {
     expect(screen.queryByText("ГБОУ")).not.toBeInTheDocument();
   });
 
-  it("limits rendered directory rows while exporting every filtered entry", async () => {
-    const directory = Array.from({ length: 101 }, (_, index) => ({
-      ...organizations[0], id: `org-${index}`, alias: `Организация ${index + 1}`,
-    }));
+  it("orders all types together by number and puts organizations without a number last", async () => {
+    const school = { ...organizations[0], number: "2" };
+    const kindergarten = { ...organizations[0], organization_type: "kindergarten" as const };
+    const directory: EducationOrganization[] = [
+      { ...kindergarten, id: "garden-1", number: "1" },
+      { ...kindergarten, id: "garden-10", number: "10" },
+      { ...kindergarten, id: "garden-104", number: "104" },
+      { ...kindergarten, id: "garden-10a", number: "10а" },
+      { ...kindergarten, id: "garden-2", number: "2" },
+      { ...organizations[0], id: "odo-11", organization_type: "odo", number: "11" },
+      school,
+      organizations[1],
+    ];
     getOrganizations.mockResolvedValue(directory);
     renderPage();
-    expect(await screen.findByText("Организация 100")).toBeInTheDocument();
-    expect(screen.queryByText("Организация 101")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Далее" }));
-    expect(screen.getByText("Организация 101")).toBeInTheDocument();
+
+    await screen.findByText("ДДТ");
+    const getDisplayedNumbers = () => screen.getAllByRole("row").slice(1).map((row) =>
+      within(row).getAllByRole("cell")[1].textContent,
+    );
+    expect(getDisplayedNumbers()).toEqual(["1", "2", "2", "10", "10а", "11", "104", "—"]);
     await userEvent.click(screen.getByRole("button", { name: /Экспорт XLSX/ }));
-    await waitFor(() => expect(exportOrganizationsXlsx).toHaveBeenCalledWith(directory));
+    expect(exportOrganizationsXlsx).toHaveBeenCalledWith([
+      directory[0], directory[4], school, directory[1], directory[3], directory[5], directory[2], organizations[1],
+    ]);
+
+    await userEvent.click(screen.getByRole("tab", { name: "Сады" }));
+    expect(getDisplayedNumbers()).toEqual(["1", "2", "10", "10а", "104"]);
+  });
+
+  it("sorts before pagination and exports every row of the selected tab in that order", async () => {
+    const kindergartens = Array.from({ length: 101 }, (_, index): EducationOrganization => {
+      const number = String(index + 1);
+      return { ...organizations[0], id: `garden-${number}`, organization_type: "kindergarten", number };
+    });
+    getOrganizations.mockResolvedValue([...kindergartens].reverse().concat(organizations));
+    renderPage();
+    await screen.findByRole("table");
+    await userEvent.click(screen.getByRole("tab", { name: "Сады" }));
+
+    expect(screen.getByRole("cell", { name: "100" })).toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "101" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Далее" }));
+    expect(screen.getByRole("cell", { name: "101" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Экспорт XLSX/ }));
+    expect(exportOrganizationsXlsx).toHaveBeenCalledWith(kindergartens);
   });
 
   it("disables the number field for UDOD and saves changes through the edit modal", async () => {

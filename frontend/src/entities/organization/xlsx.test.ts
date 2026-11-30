@@ -78,7 +78,7 @@ describe("organization XLSX worker transport", () => {
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
-  it("exports a valid workbook in the fallback and imports the same organizations", async () => {
+  it("retains directory order and number labels in a real XLSX workbook", async () => {
     vi.stubGlobal("Worker", undefined);
     const originalCreate = URL.createObjectURL;
     const originalRevoke = URL.revokeObjectURL;
@@ -88,11 +88,15 @@ describe("organization XLSX worker transport", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
-      const organization = {
-        id: "fixture", organization_type: "kindergarten" as const, number: "18", alias: "Детский сад",
-        email: "school@example.invalid", is_archived: false, created_at: "", updated_at: "",
-      };
-      await exportOrganizationsXlsx([organization]);
+      const rows = [
+        { organization_type: "kindergarten", number: "02", alias: "ДОУ", email: "garden@example.invalid" },
+        { organization_type: "school", number: "10а", alias: "ГБОУ", email: "school@example.invalid" },
+        { organization_type: "kindergarten", number: "104", alias: "ДОУ", email: "garden104@example.invalid" },
+        { organization_type: "udod", number: null, alias: "ДДТ", email: "ddt@example.invalid" },
+      ] as const;
+      await exportOrganizationsXlsx(rows.map((row, index) => ({
+        ...row, id: `org-${index}`, is_archived: false, created_at: "", updated_at: "",
+      })));
       const [blob] = createObjectURL.mock.calls[0];
       expect(blob.type).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       const reader = new FileReader();
@@ -102,7 +106,7 @@ describe("organization XLSX worker transport", () => {
         reader.readAsArrayBuffer(blob);
       });
       await expect(parseOrganizationsXlsx({ size: bytes.byteLength, arrayBuffer: async () => bytes } as File))
-        .resolves.toEqual([{ organization_type: "kindergarten", number: "18", alias: "Детский сад", email: "school@example.invalid" }]);
+        .resolves.toEqual(rows);
     } finally {
       click.mockRestore();
       vi.runOnlyPendingTimers();
