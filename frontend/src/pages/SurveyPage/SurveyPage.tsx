@@ -7,7 +7,7 @@ import { useToast } from "../../app/providers/ToastProvider";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { getPersonalFormContext } from "../../entities/personal-link/api";
 import { getExistingResponse } from "../../entities/response/api";
-import { getFormById, getPublicFormById } from "../../entities/survey/api/surveysApi";
+import { getFormById, getPublicFormById, getPublicFormClosure } from "../../entities/survey/api/surveysApi";
 import {
   getPrivateSurveyFormQueryKey,
   getPublicSurveyFormQueryKey,
@@ -19,15 +19,26 @@ import { SurveyRuntimeSurface } from "../../widgets/SurveyRenderer/SurveyRuntime
 import type { SurveyRenderMode } from "../../features/render-form/SurveyFormRenderer";
 import { getOrCreateResponseBrowserId } from "../../shared/lib/responseBrowserId";
 
-function SurveyNotFound() {
+function SurveyStatus({ title, message, retry }: { title: string; message: string; retry?: () => void }) {
   return (
     <div className="survey-not-found-page">
       <div className="survey-not-found-card card">
-        <h1 className="survey-not-found-title">404</h1>
-        <p className="survey-not-found-copy">Форма не найдена или недоступна.</p>
+        <h1 className="survey-not-found-title">{title}</h1>
+        <p className="survey-not-found-copy">{message}</p>
+        {retry && <button className="app-button" type="button" onClick={retry}>Повторить попытку</button>}
       </div>
     </div>
   );
+}
+
+function SurveyUnavailable({ reason }: { reason?: "deadline" | "limit" | null }) {
+  if (reason === "deadline") {
+    return <SurveyStatus title="Приём ответов завершён" message="Срок заполнения формы истёк. Если вам ещё нужно ответить, обратитесь к отправителю ссылки." />;
+  }
+  if (reason === "limit") {
+    return <SurveyStatus title="Достигнут лимит ответов" message="Форма набрала нужное количество ответов. Уточните у отправителя ссылки, можно ли ответить другим способом." />;
+  }
+  return <SurveyStatus title="Форма недоступна" message="Проверьте ссылку или попросите отправителя прислать актуальную." />;
 }
 
 function SurveyRendererFallback() {
@@ -122,6 +133,13 @@ export default function SurveyPage() {
     refetchOnReconnect: isPrivatePreview,
   });
   const form = surveyQuery.data;
+  const closureQuery = useQuery({
+    queryKey: ["public-form-closure", id],
+    queryFn: ({ signal }) => getPublicFormClosure(id!, { signal }),
+    enabled: Boolean(id) && !isPrivatePreview && surveyQuery.isSuccess && !form?.is_public,
+    retry: false,
+  });
+
   useEffect(() => {
     if (!isPreview || !form || announcedPreview.current === location.key) return;
     announcedPreview.current = location.key;
@@ -148,31 +166,13 @@ export default function SurveyPage() {
     refetchOnReconnect: false,
   });
   const showInitialSkeleton = (
-    (hasPersonalLink && personalQuery.isLoading)
-    || (!form && (surveyQuery.isLoading || (isPrivatePreview && isAuthLoading)))
-    || Boolean(form?.is_public && renderMode === "interactive" && existingResponseQuery.isLoading)
+    (!form && (surveyQuery.isFetching || (isPrivatePreview && isAuthLoading)))
+    || Boolean(!isPrivatePreview && surveyQuery.isSuccess && !form?.is_public && closureQuery.isFetching)
+    || Boolean(form?.is_public && renderMode === "interactive" && (
+      personalQuery.isFetching || existingResponseQuery.isLoading
+    ))
   );
-
-  const errorMessage = useMemo(() => {
-    if (personalQuery.error && !isAbortError(personalQuery.error)) {
-      return personalQuery.error instanceof Error ? personalQuery.error.message : "Персональная ссылка недействительна";
-    }
-    if (surveyQuery.error && !isAbortError(surveyQuery.error)) {
-      return surveyQuery.error instanceof Error
-        ? surveyQuery.error.message
-        : "Не удалось загрузить форму. Проверьте доступ к форме и повторите попытку.";
-    }
-
-    if (existingResponseQuery.error && !isAbortError(existingResponseQuery.error)) {
-      return existingResponseQuery.error instanceof Error
-        ? existingResponseQuery.error.message
-        : "Не удалось проверить, отправлялся ли ответ на эту форму.";
-    }
-
-    return null;
-  }, [existingResponseQuery.error, surveyQuery.error, personalQuery.error]);
-
-  if (!id) return <SurveyNotFound />;
+  if (!id) return <SurveyUnavailable />;
   if (showInitialSkeleton) {
     return (
       <div className="survey-page survey-page-shell">
@@ -193,9 +193,23 @@ export default function SurveyPage() {
       </div>
     );
   }
-  if (errorMessage) return <p>Ошибка: {errorMessage}</p>;
-  if (isPrivatePreview && !user?.id) return <SurveyNotFound />;
-  if (!form || (!form.is_public && !isPreview)) return <SurveyNotFound />;
+  if (surveyQuery.error && !isAbortError(surveyQuery.error) && !form) {
+    return <SurveyStatus title="Не удалось загрузить форму" message="Проверьте подключение и повторите попытку." retry={() => void surveyQuery.refetch()} />;
+  }
+  if (!form || (!form.is_public && !isPreview) || (isPrivatePreview && !user?.id)) {
+    return <SurveyUnavailable reason={closureQuery.data} />;
+  }
+  const personalError = personalQuery.error;
+  if (personalError && !isAbortError(personalError)) {
+    const invalidLink = personalError.message?.startsWith("Персональная ссылка недействительна")
+      || ("code" in personalError && personalError.code === "42501");
+    return invalidLink
+      ? <SurveyStatus title="Персональная ссылка недействительна" message="Проверьте ссылку или попросите отправителя прислать новую." />
+      : <SurveyStatus title="Не удалось открыть персональную ссылку" message="Проверьте подключение и повторите попытку." retry={() => void personalQuery.refetch()} />;
+  }
+  if (existingResponseQuery.error && !isAbortError(existingResponseQuery.error)) {
+    return <SurveyStatus title="Не удалось проверить статус ответа" message="Проверьте подключение и повторите попытку." retry={() => void existingResponseQuery.refetch()} />;
+  }
   return (
     <div className={`survey-page survey-page-shell${isPreview ? " survey-page-preview" : ""}`}>
       {isPreview && <div className="survey-preview-toolbar">
@@ -211,6 +225,7 @@ export default function SurveyPage() {
             schema={form.schema}
             theme={form.theme}
             formId={form.id}
+            publicExperience={isPreview ? undefined : { title: form.title, deadlineAt: form.deadline_at }}
             respondentId={user?.id}
             renderMode={renderMode}
             isPreview={isPreview}

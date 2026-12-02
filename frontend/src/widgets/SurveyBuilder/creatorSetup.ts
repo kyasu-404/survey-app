@@ -95,6 +95,9 @@ export function configureCreatorLocalization() {
     ruEditorStrings.ed.pagePlaceHolderMobile =
       "\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 \u043f\u0443\u0441\u0442\u0430. \u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u044d\u043b\u0435\u043c\u0435\u043d\u0442 \u0441 \u043f\u0430\u043d\u0435\u043b\u0438 \u0438\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442\u043e\u0432 \u0438\u043b\u0438 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u043d\u0430 \u043d\u0435\u0433\u043e";
   }
+  if (ruEditorStrings?.pe) {
+    ruEditorStrings.pe.surveyDescriptionPlaceholder = "Кому нужно заполнить форму и что подготовить";
+  }
   if (ruEditorStrings?.qt) ruEditorStrings.qt.panel = "Раздел";
   if (ruEditorStrings?.tabs) {
     ruEditorStrings.tabs.designer = "\u041a\u043e\u043d\u0441\u0442\u0440\u0443\u043a\u0442\u043e\u0440";

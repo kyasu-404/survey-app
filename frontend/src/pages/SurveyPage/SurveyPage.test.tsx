@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readAppCss } from "../../test/readAppCss";
 import SurveyPage from "./SurveyPage";
 
-const { authState, getExistingResponse, getFormById, getPublicFormById, showToast } = vi.hoisted(() => ({
+const { authState, getExistingResponse, getFormById, getPublicFormById, getPublicFormClosure, showToast } = vi.hoisted(() => ({
   authState: {
     user: null as { id: string } | null,
     profile: null as { id: string; is_disabled: boolean } | null,
@@ -13,6 +13,7 @@ const { authState, getExistingResponse, getFormById, getPublicFormById, showToas
   },
   getFormById: vi.fn(),
   getPublicFormById: vi.fn(),
+  getPublicFormClosure: vi.fn(),
   getExistingResponse: vi.fn(),
   showToast: vi.fn(),
 }));
@@ -26,6 +27,7 @@ vi.mock("../../app/providers/AuthProvider", () => ({
 vi.mock("../../entities/survey/api/surveysApi", () => ({
   getFormById,
   getPublicFormById,
+  getPublicFormClosure,
 }));
 
 vi.mock("../../entities/response/api", () => ({
@@ -88,6 +90,7 @@ describe("SurveyPage", () => {
     authState.profile = null;
     authState.loading = false;
     getExistingResponse.mockResolvedValue(null);
+    getPublicFormClosure.mockResolvedValue(null);
   });
 
   it("starts the response status request while the public form is still loading", async () => {
@@ -347,17 +350,16 @@ describe("SurveyPage", () => {
     expect(rendered.container.querySelector(".survey-page-skeleton")).not.toBeInTheDocument();
   });
 
-  it("renders 404 page for a missing form", async () => {
+  it("explains how to recover from an unknown link", async () => {
     getPublicFormById.mockResolvedValue(null);
 
     renderSurveyPage({ initialEntries: ["/form/missing"] });
 
-    expect(await screen.findByRole("heading", { name: "404" })).toBeInTheDocument();
-    expect(screen.getAllByText("404")).toHaveLength(1);
-    expect(screen.getByText("Форма не найдена или недоступна.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Форма недоступна" })).toBeInTheDocument();
+    expect(screen.getByText("Проверьте ссылку или попросите отправителя прислать актуальную.")).toBeInTheDocument();
   });
 
-  it("renders 404 page for a closed form", async () => {
+  it("keeps an unpublished form unavailable", async () => {
     getPublicFormById.mockResolvedValue({
       id: "form-closed",
       title: "Закрытая форма",
@@ -367,7 +369,7 @@ describe("SurveyPage", () => {
 
     renderSurveyPage({ initialEntries: ["/form/form-closed"] });
 
-    expect(await screen.findByRole("heading", { name: "404" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Форма недоступна" })).toBeInTheDocument();
     expect(screen.queryByTestId("survey-renderer")).not.toBeInTheDocument();
   });
 });

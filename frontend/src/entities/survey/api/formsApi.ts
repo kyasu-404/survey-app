@@ -508,6 +508,7 @@ export async function fetchPublicFormById(id: string, options: RequestSignalOpti
     (signal) => applyAbortSignal(publicApiClient.rpc("get_public_form", { p_form_id: id }), signal),
     { signal: options.signal, context: { formId: id } },
   );
+  if (error?.code === "22P02") return null;
   if (error) throw error;
 
   if (!data) {
@@ -517,6 +518,17 @@ export async function fetchPublicFormById(id: string, options: RequestSignalOpti
   // Public DTOs deliberately contain no author identity. Keep the existing
   // renderer model compatible without fetching staff-only metadata.
   return syncFetchedFormState(mapRawForm({ ...data, author_id: "", author_name: null } as RawForm));
+}
+
+export async function fetchPublicFormClosure(id: string, options: RequestSignalOptions = {}) {
+  const { data, error } = await runRequest(
+    "forms.fetchPublicClosure",
+    (signal) => applyAbortSignal(publicApiClient.rpc("get_public_form_closure", { p_form_id: id }), signal),
+    { signal: options.signal, context: { formId: id } },
+  );
+  if (error?.code === "22P02" || error?.code === "PGRST202") return null;
+  if (error) throw error;
+  return data === "deadline" || data === "limit" ? data : null;
 }
 
 export async function insertForm(payload: {

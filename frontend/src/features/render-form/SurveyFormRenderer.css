@@ -82,3 +82,129 @@
   border-color: var(--survey-rating-saved-color, var(--sjs-primary-backcolor));
   fill: var(--sjs-primary-forecolor, #fff);
 }
+
+.public-survey-step {
+  margin-bottom: 16px;
+  color: var(--sjs-general-forecolor, #171717);
+}
+
+.sd-root-modern:not(.sd-root-modern--mobile) .sd-body--static .public-survey-step {
+  padding-inline: calc(5 * var(--sjs-base-unit, var(--base-unit, 8px)));
+}
+
+.public-survey-step p {
+  margin: 0 0 6px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.public-survey-step-count {
+  font-weight: 600;
+}
+
+.public-survey-step h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+.survey-renderer-public h1.sd-title,
+.survey-renderer-public h2.sd-page__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.survey-renderer-public .sd-question .sd-description {
+  white-space: pre-line;
+}
+
+.survey-renderer-public .sd-file__drag-area-placeholder {
+  order: 1;
+  font-size: 0.875rem;
+}
+
+.survey-renderer-public .sd-file__decorator {
+  gap: 4px;
+}
+
+.survey-draft-state,
+.survey-submit-error {
+  margin: 0;
+  padding: 12px 20px;
+  overflow-wrap: anywhere;
+}
+
+.survey-draft-state {
+  color: var(--text-primary, #171717);
+  background: var(--surface-solid, #fffdf9);
+}
+
+.survey-submit-error {
+  color: #861b26;
+  background: #fff1f2;
+}
+
+.survey-page-shell .survey-page-card .survey-renderer.survey-renderer-public:has(.survey-completion)
+  :is(.sd-root-modern, .sd-root-modern__wrapper) {
+  min-height: 0;
+}
+
+.survey-renderer-public .sd-body.sd-completedpage {
+  padding: clamp(24px, 5vw, 48px) 20px;
+}
+
+.survey-renderer-public .survey-completion h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  line-height: 1.25;
+}
+
+.survey-renderer-public .survey-completion .survey-complete-message {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  box-shadow: none;
+}
+
+.survey-completion-actions {
+  display: flex;
+  justify-content: center;
+  padding: 12px 20px 24px;
+}
+
+.survey-completion-actions .app-button {
+  min-height: 44px;
+}
+
+.survey-renderer-public .survey-response-already-submitted h1 {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+}
+
+.survey-renderer-public .survey-response-already-submitted p {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+@media (max-width: 760px) {
+  .survey-renderer-public .sd-root-modern .sd-container-modern__title {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px 20px;
+  }
+
+  .survey-renderer-public .sd-container-modern__title .sd-logo__image {
+    max-width: 64px !important;
+    max-height: 52px !important;
+    margin: 0;
+  }
+
+  .survey-renderer-public .sd-header__text h1.sd-title {
+    font-size: min(var(--survey-title-font-size, 24px), 24px);
+    line-height: 1.2;
+  }
+}

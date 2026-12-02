@@ -127,6 +127,12 @@ test("PostgREST: anonymous public links without forms enumeration", { skip: !adm
         assert.deepEqual(result, { status: 200, body: null });
       }
     });
+    await t.test(`${label}: closed links expose only a reason`, async () => {
+      for (const [id, reason] of [[publicForm, null], [privateForm, null], [expiredForm, "deadline"], [missingForm, null]]) {
+        const result = await request("/rpc/get_public_form_closure", { p_form_id: id });
+        assert.deepEqual(result, { status: 200, body: reason });
+      }
+    });
     await t.test(`${label}: anonymous response RPC still persists a submission`, async () => {
       const submission = randomUUID();
       const result = await request("/rpc/submit_form_response", {
@@ -170,6 +176,7 @@ test("PostgREST: anonymous public links without forms enumeration", { skip: !adm
       grant select(id,author_name) on public.forms to anon;
       create policy forms_select_anon on public.forms for select to anon using (public.is_public_active_form(id));
       drop function public.get_public_form(uuid);
+      drop function public.get_public_form_closure(uuid);
     `);
     await startApi();
     await t.test("legacy ACL control exposes public form IDs before migration", async () => {
@@ -179,6 +186,7 @@ test("PostgREST: anonymous public links without forms enumeration", { skip: !adm
 
     await stopApi();
     await db.query(await readFile(new URL("./migrations/202611111230_public_form_links.sql", import.meta.url), "utf8"));
+    await db.query(await readFile(new URL("./migrations/202612021300_public_form_closure.sql", import.meta.url), "utf8"));
     await startApi();
     await verifyContract("Additive migration");
   } finally {

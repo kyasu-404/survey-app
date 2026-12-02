@@ -5,6 +5,7 @@ export {
   fetchTemplateFormsPage as getTemplateFormsPage,
   fetchFormById as getFormById,
   fetchPublicFormById as getPublicFormById,
+  fetchPublicFormClosure as getPublicFormClosure,
   insertForm as createSurvey,
   updateFormTitle as renameForm,
   updateFormSchema as saveSurveySchema,

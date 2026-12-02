@@ -52,10 +52,12 @@ import {
   getSurveyResponseDraftStorageKey,
   loadSurveyResponseDraft,
   saveSurveyResponseDraft,
+  type SurveyResponseDraft,
 } from "./responseDraft";
 import { getOrCreateResponseBrowserId } from "../../shared/lib/responseBrowserId";
 import { readLocalSurveyFile } from "./surveyFilePreview";
 import { installRatingFeedback } from "./ratingFeedback";
+import { configurePublicSurvey, preparePublicSurveyQuestion, publicCompletionHtml, type PublicSurveyExperience } from "./publicSurveyExperience";
 import "./SurveyFormRenderer.css";
 
 surveyLocalization.defaultLocale = "ru";
@@ -83,6 +85,7 @@ type SurveyFormRendererProps = {
   personalToken?: string;
   personalOrganization?: SelectableOrganization;
   usePublicClient?: boolean;
+  publicExperience?: PublicSurveyExperience;
 };
 
 type SavedResponseState = {
@@ -203,6 +206,12 @@ function restoreSurveyUIState(model: Model, uiState: Record<string, unknown>) {
   }
 }
 
+function applyResponseDraft(model: Model, draft: SurveyResponseDraft) {
+  model.data = draft.data;
+  if (typeof draft.currentPageNo === "number") model.currentPageNo = draft.currentPageNo;
+  if (draft.uiState) restoreSurveyUIState(model, draft.uiState);
+}
+
 function createSubmissionId() {
   if (typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -282,6 +291,7 @@ export function SurveyFormRenderer({
   personalToken,
   personalOrganization,
   usePublicClient = false,
+  publicExperience,
 }: SurveyFormRendererProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isEditingResponse, setIsEditingResponse] = useState(false);
@@ -291,6 +301,12 @@ export function SurveyFormRenderer({
       : null
   ));
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [organizationDraftState, setOrganizationDraftState] = useState<{ model: Model; ready: boolean }>();
+  const [directoryAttempt, setDirectoryAttempt] = useState(0);
+  const surveyRoot = useRef<HTMLDivElement>(null);
+  const restoredOrganizationDraftModel = useRef<Model>();
+  const publicTitle = publicExperience?.title;
+  const publicDeadline = publicExperience?.deadlineAt;
   const [fileError, setFileError] = useState<string | null>(null);
   const { showToast } = useToast();
   const { mutateAsync: submitResponseAsync } = useSubmitResponseMutation();
@@ -306,7 +322,7 @@ export function SurveyFormRenderer({
     () => (isInteractiveMode ? getSurveyResponseDraftStorageKey(personalOrganization ? `${formId}:organization:${personalOrganization.id}` : formId, respondentId) : null),
     [formId, isInteractiveMode, personalOrganization, respondentId],
   );
-  const { model, uploadedFiles } = useMemo(() => {
+  const { model, uploadedFiles, savedDraft, completionMessage } = useMemo(() => {
     registerCustomSurveyQuestionTypes();
     const safeSchema = sanitizeSurveySchema(schema);
     const resolvedSchema = resolveDefaultSurveyLogo(
@@ -328,7 +344,12 @@ export function SurveyFormRenderer({
     nextModel.locale = resolvedSchema.locale ?? "ru";
     (nextModel as Model & { showQuestionNumbers?: boolean | string }).showQuestionNumbers = false;
     nextModel.completeText = resolvedRenderMode === "preview-navigable" ? "Завершить" : "Отправить";
-    nextModel.completedHtml = sanitizeSurveyHtml(resolvedSchema.completedHtml ?? DEFAULT_COMPLETED_HTML);
+    const completionMessage = sanitizeSurveyHtml(resolvedSchema.completedHtml ?? DEFAULT_COMPLETED_HTML);
+    nextModel.completedHtml = publicTitle ? publicCompletionHtml(completionMessage) : completionMessage;
+    if (publicTitle) configurePublicSurvey(nextModel, { title: publicTitle, deadlineAt: publicDeadline ?? null });
+    const savedDraft = !initialData && isInteractiveMode
+      ? loadSurveyResponseDraft(responseDraftStorageKey)
+      : null;
     if (isInteractiveMode) {
       nextModel.showCompletePage = true;
     }
@@ -337,25 +358,26 @@ export function SurveyFormRenderer({
       if (resolvedRenderMode !== "readonly-static" && typeof initialPageNo === "number") {
         nextModel.currentPageNo = initialPageNo;
       }
-    } else if (isInteractiveMode) {
-      const savedDraft = loadSurveyResponseDraft(responseDraftStorageKey);
-      if (savedDraft) {
-        submissionIdRef.current = savedDraft.submissionId ?? createSubmissionId();
-        nextModel.data = savedDraft.data;
-        if (typeof savedDraft.currentPageNo === "number") {
-          nextModel.currentPageNo = savedDraft.currentPageNo;
-        }
-        if (savedDraft.uiState) {
-          restoreSurveyUIState(nextModel, savedDraft.uiState);
-        }
-      }
+    } else if (savedDraft) {
+      submissionIdRef.current = savedDraft.submissionId ?? createSubmissionId();
+      // SurveyJS may discard dropdown answers on other pages before their choices load.
+      if (!usesOrganizationDirectory || personalOrganization) applyResponseDraft(nextModel, savedDraft);
     }
     applyRenderMode(nextModel, resolvedRenderMode);
     if (personalOrganization) lockPersonalOrganization(nextModel, personalOrganization);
-    nextModel.onQuestionCreated.add((_sender, { question }) => prepareFileQuestionActions(question));
-    nextModel.getAllQuestions().forEach(prepareFileQuestionActions);
-    return { model: nextModel, uploadedFiles: localFiles };
-  }, [allowAnonymousUploads, initialData, initialPageNo, isInteractiveMode, resolvedRenderMode, responseDraftStorageKey, schema, theme, personalOrganization, personalToken]);
+    const prepareQuestion = (question: Question) => {
+      if (publicTitle) preparePublicSurveyQuestion(question, Boolean(personalOrganization));
+      prepareFileQuestionActions(question);
+    };
+    nextModel.onQuestionCreated.add((_sender, { question }) => prepareQuestion(question));
+    nextModel.getAllQuestions(false, false, true).forEach(prepareQuestion);
+    return { model: nextModel, uploadedFiles: localFiles, savedDraft, completionMessage };
+  }, [allowAnonymousUploads, initialData, initialPageNo, isInteractiveMode, resolvedRenderMode, responseDraftStorageKey, schema, theme, personalOrganization, personalToken, usesOrganizationDirectory, publicTitle, publicDeadline]);
+  const needsOrganizationDraft = Boolean(savedDraft && usesOrganizationDirectory && !personalOrganization && !savedResponse);
+  const isRestoringOrganizationDraft = needsOrganizationDraft && (
+    organizationDraftState?.model !== model || !organizationDraftState.ready
+  );
+  const directoryRestoreFailed = isRestoringOrganizationDraft && organizationDraftState?.model === model;
 
   useEffect(() => {
     draftCompletedRef.current = false;
@@ -433,15 +455,22 @@ export function SurveyFormRenderer({
       .then(([organizations, savedOrganizations]) => {
         if (controller.signal.aborted) return;
         applyOrganizationChoicesToSurvey(model, organizations, savedOrganizations, savedData);
+        if (savedDraft && needsOrganizationDraft && restoredOrganizationDraftModel.current !== model) {
+          restoredOrganizationDraftModel.current = model;
+          applyResponseDraft(model, savedDraft);
+          setOrganizationDraftState({ model, ready: true });
+        }
+
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
         console.error(error);
-        showToast("Не удалось загрузить список организаций", "error");
+        if (needsOrganizationDraft) setOrganizationDraftState({ model, ready: false });
+        else showToast("Не удалось загрузить список организаций", "error");
       });
 
     return () => controller.abort();
-  }, [formId, initialData, isInteractiveMode, model, savedResponse, showToast, usesOrganizationDirectory, personalOrganization, usePublicClient]);
+  }, [formId, initialData, isInteractiveMode, model, savedResponse, showToast, usesOrganizationDirectory, personalOrganization, usePublicClient, directoryAttempt, needsOrganizationDraft, savedDraft]);
 
   useEffect(() => {
     const handleOpenDropdownMenu = (_sender: Model, options: OpenDropdownMenuEvent) => {
@@ -481,12 +510,26 @@ export function SurveyFormRenderer({
       });
     };
     const scheduleDraftSave = () => {
-      if (draftCompletedRef.current || ((existingResponse || savedResponse) && !isEditingResponse)) return;
+      if (draftCompletedRef.current || (isRestoringOrganizationDraft && restoredOrganizationDraftModel.current !== model)
+        || ((existingResponse || savedResponse) && !isEditingResponse)) return;
       draftPending = true;
       clearTimeout(draftTimer);
       draftTimer = setTimeout(flushDraft, 300);
     };
-    const savePageDraft = () => { scheduleDraftSave(); flushDraft(); };
+    let focusFrame = 0;
+    const savePageDraft = () => {
+      scheduleDraftSave();
+      flushDraft();
+      if (!publicTitle || !surveyRoot.current?.querySelector(".sd-root-modern")) return;
+      cancelAnimationFrame(focusFrame);
+      focusFrame = requestAnimationFrame(() => {
+        const heading = surveyRoot.current?.querySelector<HTMLElement>("h2.sd-page__title, [data-survey-step]");
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus();
+        }
+      });
+    };
     const handleVisibilityChange = () => { if (document.visibilityState === "hidden") flushDraft(); };
     const uiStateChangedEvent = (model as SurveyModelWithOptionalUIState).onUIStateChanged;
 
@@ -601,11 +644,12 @@ export function SurveyFormRenderer({
             status: "submitted",
             data: updatedResponse.data,
           });
+          if (publicTitle) sender.completedHtml = publicCompletionHtml(completionMessage, "Изменения сохранены");
           setIsEditingResponse(false);
           draftCompletedRef.current = true;
           cancelDraftSave();
           clearSurveyResponseDraft(responseDraftStorageKey);
-          showToast("Изменения ответа сохранены", "success");
+          if (!publicTitle) showToast("Изменения ответа сохранены", "success");
           return;
         }
 
@@ -638,7 +682,7 @@ export function SurveyFormRenderer({
           return;
         }
 
-        showToast("Ответ успешно отправлен", "success");
+        if (!publicTitle) showToast("Ответ успешно отправлен", "success");
       } catch (error) {
         options.allowComplete = false;
         options.allow = false;
@@ -664,6 +708,7 @@ export function SurveyFormRenderer({
     return () => {
       flushDraft();
       cancelDraftSave();
+      cancelAnimationFrame(focusFrame);
       model.onValueChanged.remove(scheduleDraftSave);
       model.onCurrentPageChanged.remove(savePageDraft);
       uiStateChangedEvent?.remove(scheduleDraftSave);
@@ -676,13 +721,16 @@ export function SurveyFormRenderer({
     };
   }, [
     allowAnonymousUploads,
+    completionMessage,
     existingResponse,
     formId,
     isEditingResponse,
     isInteractiveMode,
+    isRestoringOrganizationDraft,
     model,
     responseDraftStorageKey,
     personalToken,
+    publicTitle,
     savedResponse,
     showToast,
     submitResponseAsync,
@@ -690,6 +738,34 @@ export function SurveyFormRenderer({
     uploadedFiles,
     usePublicClient,
   ]);
+
+  useEffect(() => {
+    if (!publicTitle) return;
+
+    let completionObserver: MutationObserver | undefined;
+    const focusConfirmation = () => {
+      completionObserver?.disconnect();
+      const root = surveyRoot.current;
+      if (!root) return;
+
+      // SurveyJS may announce completion before React commits the result screen.
+      const focusHeading = () => {
+        const heading = root.querySelector<HTMLElement>(".survey-completion h2");
+        if (!heading) return;
+        completionObserver?.disconnect();
+        heading.tabIndex = -1;
+        heading.focus();
+      };
+      completionObserver = new MutationObserver(focusHeading);
+      completionObserver.observe(root, { childList: true, subtree: true });
+      focusHeading();
+    };
+    model.onComplete.add(focusConfirmation);
+    return () => {
+      completionObserver?.disconnect();
+      model.onComplete.remove(focusConfirmation);
+    };
+  }, [model, publicTitle]);
 
   const canEditSavedResponse = Boolean(savedResponse?.editable && allowResponseEditing);
   const handleStartResponseEditing = () => {
@@ -707,19 +783,46 @@ export function SurveyFormRenderer({
     setIsEditingResponse(true);
   };
 
+  const alreadySubmitted = savedResponse?.status === "already_submitted" && !isEditingResponse;
+  const editAction = canEditSavedResponse && !isEditingResponse && (
+    <button className={publicTitle ? "app-button" : undefined} type="button" onClick={handleStartResponseEditing}>{publicTitle ? "Редактировать ответ" : "Редактировать"}</button>
+  );
+
   return (
-    <div className={isSubmitting ? "survey-renderer survey-renderer-submitting" : "survey-renderer"}>
+    <div
+      ref={surveyRoot}
+      className={["survey-renderer", publicTitle && "survey-renderer-public", isSubmitting && "survey-renderer-submitting"].filter(Boolean).join(" ")}
+      aria-busy={isSubmitting || (isRestoringOrganizationDraft && !directoryRestoreFailed)}
+    >
       {fileError && <p role="alert">{fileError}</p>}
-      {submitError && <p style={{ color: "#991b1b", marginBottom: 10 }}>Ошибка отправки: {submitError}</p>}
-      {savedResponse && (savedResponse.status === "already_submitted" || canEditSavedResponse) && !isEditingResponse && (
-        <div className="survey-response-already-submitted" role="status">
-          {savedResponse.status === "already_submitted" && <p>Вы уже отправляли ответ на эту форму.</p>}
-          {canEditSavedResponse && (
-            <button type="button" onClick={handleStartResponseEditing}>Редактировать</button>
-          )}
+      {submitError && <p className="survey-submit-error" role="alert">{submitError}</p>}
+      {isRestoringOrganizationDraft && (
+        <div className="survey-draft-state">
+          {directoryRestoreFailed
+            ? <>
+              <p role="alert">Не удалось загрузить список организаций для черновика.</p>
+              <button type="button" className="app-button" onClick={() => {
+                setOrganizationDraftState(undefined);
+                setDirectoryAttempt(attempt => attempt + 1);
+              }}>Повторить попытку</button>
+            </>
+            : <p role="status">Восстанавливаем черновик…</p>}
         </div>
       )}
-      {(savedResponse?.status !== "already_submitted" || isEditingResponse) && <Survey model={model} />}
+      {alreadySubmitted && (
+        <div className="survey-response-already-submitted" role="status">
+          {publicTitle && <h1>Ответ уже отправлен</h1>}
+          <p>Вы уже отправляли ответ на эту форму.</p>
+          {editAction}
+        </div>
+      )}
+      {!alreadySubmitted && !isRestoringOrganizationDraft && (
+        <>
+          {publicTitle && savedDraft && !savedResponse && <p className="survey-draft-state" role="status">Черновик восстановлен</p>}
+          <Survey model={model} />
+          {editAction && <div className={publicTitle ? "survey-completion-actions" : "survey-response-already-submitted"}>{editAction}</div>}
+        </>
+      )}
     </div>
   );
 }

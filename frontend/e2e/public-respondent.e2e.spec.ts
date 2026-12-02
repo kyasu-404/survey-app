@@ -1,0 +1,145 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const formId = "20000000-0000-4000-8000-000000000001";
+const organization = { id: "40000000-0000-4000-8000-000000000001", organization_type: "school", number: "362", alias: "ГБОУ" };
+const url = `/form/${formId}`;
+type Answers = Record<string, unknown>;
+
+async function mockPublicForm(page: Page, options: { unavailable?: "deadline" | "limit" | null; failLoad?: boolean; editable?: boolean; rejectSubmission?: boolean } = {}) {
+  let loadFailures = options.failLoad ? 2 : 0;
+  let saved: Answers | undefined;
+  let rejectSubmission = options.rejectSubmission ?? true;
+  const submissions: Answers[] = [];
+  await page.route("**/rest/v1/**", async route => {
+    const rpc = new URL(route.request().url()).pathname.split("/").at(-1);
+    switch (rpc) {
+      case "get_public_form":
+        if (loadFailures > 0) {
+          loadFailures--;
+          return route.fulfill({ status: 400, json: { code: "22000", message: "Internal provider detail" } });
+        }
+        if ("unavailable" in options) return route.fulfill({ json: null });
+        return route.fulfill({ json: {
+          id: formId, title: "Анкета для школ", is_public: true, form_type: "anketa",
+          deadline_at: "2099-12-01T10:00:00Z", allow_response_editing: options.editable ?? true,
+          schema: { description: "Для представителей школ", pages: [
+            { name: "school", title: "Организация", elements: [
+              { type: "organization", name: "org", title: "Номер ОУ", isRequired: true },
+              { type: "text", name: "name", title: "Имя", isRequired: true },
+            ] },
+            { name: "results", elements: [
+              { type: "number", name: "count", title: "Количество", isRequired: true },
+              { type: "file", name: "attachment", title: "Вложение", acceptedTypes: ".pdf, .docx", allowMultiple: true, maxSize: 5242880 },
+            ] },
+          ] },
+        } });
+      case "get_public_form_closure": return route.fulfill({ json: options.unavailable ?? null });
+      case "list_form_organizations": return route.fulfill({ json: [organization] });
+      case "get_form_response_status":
+        return route.fulfill({ json: saved ? [{ response_id: "response-1", response_data: saved, response_editable: options.editable ?? true }] : [] });
+      case "submit_form_response": {
+        const { p_data } = route.request().postDataJSON();
+        submissions.push(p_data);
+        if (rejectSubmission) {
+          rejectSubmission = false;
+          return route.fulfill({ status: 400, json: { code: "22023", message: "Проверьте данные ответа." } });
+        }
+        saved = p_data;
+        return route.fulfill({ json: [{ status: "submitted", response_id: "response-1", response_data: saved, response_editable: options.editable ?? true }] });
+      }
+      case "update_form_response":
+        saved = route.request().postDataJSON().p_data;
+        return route.fulfill({ json: [{ response_id: "response-1", response_data: saved }] });
+      default: return route.fulfill({ json: [] });
+    }
+  });
+  return submissions;
+}
+
+async function reachSecondStep(page: Page) {
+  const org = page.getByRole("combobox", { name: "Номер ОУ" });
+  await page.getByRole("button", { name: /Открыть список организаций|Выбирать/ }).click();
+  await org.fill("362");
+  await page.getByRole("option", { name: "ГБОУ 362" }).click();
+  await page.getByRole("textbox", { name: "Имя" }).fill("Тест");
+  await page.getByRole("button", { name: "Далее" }).click();
+}
+
+test("restores the school selected on an earlier page", async ({ page }) => {
+  await mockPublicForm(page);
+  await page.goto(url);
+  await reachSecondStep(page);
+  await page.getByRole("spinbutton", { name: "Количество" }).fill("43");
+  await page.reload();
+  await expect(page.getByRole("spinbutton", { name: "Количество" })).toHaveValue("43");
+  await page.getByRole("button", { name: "Назад" }).click();
+  await expect(page.getByText("ГБОУ 362", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Имя" })).toHaveValue("Тест");
+  await expect(page.getByRole("status")).toContainText("Черновик восстановлен");
+});
+
+test("supports mobile completion, retry and editing an existing response", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const submissions = await mockPublicForm(page);
+  await page.goto(url);
+  await expect(page.getByRole("heading", { name: "Анкета для школ", level: 1 })).toBeVisible();
+  await expect(page.getByText(/Приём ответов до/)).toBeVisible();
+  await expect(page.getByText("Шаг 1 из 2")).toBeVisible();
+  await expect(page.getByText("Введите номер или название")).toBeVisible();
+  await page.getByRole("button", { name: "Далее" }).click();
+  await expect(page.getByRole("combobox", { name: "Номер ОУ" })).toBeFocused();
+  await expect(page.getByText("Выберите организацию из списка.")).toBeVisible();
+  await reachSecondStep(page);
+  await expect(page.getByRole("heading", { name: "Шаг 2 из 2" })).toBeFocused();
+  await expect(page.getByText(/\.pdf, \.docx.*5 МиБ/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Выбрать файлы", exact: true })).toBeVisible();
+  const number = page.getByRole("spinbutton", { name: "Количество" });
+  await number.fill("43");
+  const submit = page.getByRole("button", { name: "Отправить", exact: true });
+  await submit.click();
+  await expect(page.locator(".survey-submit-error")).toContainText("Проверьте данные ответа.");
+  await expect(number).toHaveValue("43");
+  await submit.click();
+  await expect(page.getByRole("heading", { name: "Ответ отправлен" })).toBeFocused();
+  expect(submissions).toEqual(Array(2).fill({ org: organization.id, name: "Тест", count: 43 }));
+  await expect(page.getByRole("button", { name: "Редактировать ответ" })).toBeInViewport();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toBeVisible();
+  await page.getByRole("button", { name: "Редактировать ответ" }).click();
+  await expect(page.getByRole("textbox", { name: "Имя" })).toHaveValue("Тест");
+  await page.getByRole("textbox", { name: "Имя" }).fill("Уточнено");
+  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(page.getByRole("heading", { name: "Изменения сохранены" })).toBeVisible();
+});
+
+test("confirms a response without an editing action when editing is disabled", async ({ page }) => {
+  const submissions = await mockPublicForm(page, { editable: false, rejectSubmission: false });
+  await page.goto(url);
+  await reachSecondStep(page);
+  await page.getByRole("spinbutton", { name: "Количество" }).fill("43");
+  await page.getByRole("button", { name: "Отправить", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ответ отправлен" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Редактировать ответ" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Редактировать ответ" })).toHaveCount(0);
+  expect(submissions).toHaveLength(1);
+});
+
+for (const [unavailable, heading] of [["deadline", "Приём ответов завершён"], ["limit", "Достигнут лимит ответов"], [null, "Форма недоступна"]] as const) {
+  test(`explains why a public link is unavailable (${unavailable})`, async ({ page }) => {
+    await mockPublicForm(page, { unavailable });
+    await page.goto(url);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  });
+}
+
+test("retries a failed form load without exposing server diagnostics", async ({ page }) => {
+  await mockPublicForm(page, { failLoad: true });
+  await page.goto(url);
+  await expect(page.getByRole("heading", { name: "Не удалось загрузить форму" })).toBeVisible();
+  await expect(page.getByText("Internal provider detail")).toHaveCount(0);
+  await page.getByRole("button", { name: "Повторить попытку" }).click();
+  await expect(page.getByRole("heading", { name: "Анкета для школ" })).toBeVisible();
+});

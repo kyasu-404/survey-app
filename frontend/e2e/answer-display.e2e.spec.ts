@@ -72,7 +72,7 @@ test("server validation errors preserve the draft and identify the cause", async
   await page.goto(`/form/${formId}`);
   await page.getByRole("textbox", { name: "Имя", exact: true }).fill("Анна");
   await page.getByRole("button", { name: "Отправить", exact: true }).click();
-  await expect(page.getByText("Ошибка отправки: Срок загрузки файла истёк. Прикрепите файл заново.", { exact: true })).toBeVisible();
+  await expect(page.locator(".survey-submit-error")).toHaveText("Срок загрузки файла истёк. Прикрепите файл заново.");
   await expect(page.getByRole("textbox", { name: "Имя", exact: true })).toHaveValue("Анна");
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Имя", exact: true })).toHaveValue("Анна");

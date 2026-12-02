@@ -87,7 +87,7 @@ test("editing deletes new uploads immediately and saved attachments only after c
   await page.route("**/storage/v1/object/**", route => route.request().method() === "GET"
     ? route.fulfill({ contentType: "image/png", body: png }) : route.fulfill({ json: { Key: newPath } }));
   await page.goto(`/form/${formId}`);
-  await page.getByRole("button", { name: "Редактировать", exact: true }).click();
+  await page.getByRole("button", { name: "Редактировать ответ", exact: true }).click();
   await expect(page.locator(".sd-file img")).toHaveCount(1);
   await chooseFiles(page, ["new.png"]);
   await expect(page.locator(".sd-file img")).toHaveCount(2);
@@ -98,7 +98,7 @@ test("editing deletes new uploads immediately and saved attachments only after c
   expect(deleted).toEqual([newPath]);
   await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
   await expect.poll(() => deleted).toEqual([newPath, savedPath]);
-  await expect(page.getByRole("button", { name: "Редактировать", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Редактировать ответ", exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 
