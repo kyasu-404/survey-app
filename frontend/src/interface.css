@@ -315,10 +315,10 @@
 
   /* Shared dialog actions: neutral cancel, blue confirmation, semantic removal.
      Override the legacy gradients for both dashboard and Creator dialogs. */
-  :root .app-shell .deadline-modal-actions > button,
+  :root .app-shell :is(.deadline-modal-actions, .dashboard-delete-modal-actions) > button,
   :root[data-theme] .app-shell .users-create-modal .deadline-modal-actions > .button-primary {
     justify-content: center;
-    min-height: 40px;
+    min-height: var(--dialog-action-min-height, 40px);
     padding: 9px 16px;
     border: 1px solid var(--theme-border);
     border-radius: 22px;
@@ -330,7 +330,7 @@
     transform: none;
     transition: background-color 140ms ease, border-color 140ms ease;
   }
-  :root .app-shell .deadline-modal-actions > button:not(:disabled):is(:hover, :focus-visible) {
+  :root .app-shell :is(.deadline-modal-actions, .dashboard-delete-modal-actions) > button:not(:disabled):is(:hover, :focus-visible) {
     background: var(--theme-container-high);
     border-color: var(--theme-outline);
     color: var(--theme-text);
@@ -347,8 +347,8 @@
     border-color: transparent;
     color: var(--theme-accent-foreground);
   }
-  :root .app-shell :is(.deadline-modal-actions > .deadline-clear-button, .deadline-modal-actions > .users-danger-button, .responses-delete-button) {
-    min-height: 40px;
+  :root .app-shell :is(.deadline-modal-actions > .deadline-clear-button, .deadline-modal-actions > .users-danger-button, .responses-delete-button, .dashboard-danger-button) {
+    min-height: var(--dialog-action-min-height, 40px);
     padding: 9px 16px;
     border: 1px solid var(--theme-danger-border);
     border-radius: 22px;
@@ -361,15 +361,15 @@
     transform: none;
     transition: background-color 140ms ease, border-color 140ms ease;
   }
-  :root .app-shell :is(.deadline-modal-actions > .deadline-clear-button, .deadline-modal-actions > .users-danger-button, .responses-delete-button):not(:disabled):is(:hover, :focus-visible) {
+  :root .app-shell :is(.deadline-modal-actions > .deadline-clear-button, .deadline-modal-actions > .users-danger-button, .responses-delete-button, .dashboard-danger-button):not(:disabled):is(:hover, :focus-visible) {
     background: color-mix(in srgb, var(--theme-danger-background) 94%, #000 6%);
     border-color: var(--theme-danger-border);
     color: var(--theme-danger-text);
     box-shadow: none;
     transform: none;
   }
-  :root .app-shell .deadline-modal-actions > button:disabled,
-  :root .app-shell .responses-delete-button:disabled {
+  :root .app-shell :is(.deadline-modal-actions, .dashboard-delete-modal-actions) > button:disabled,
+  :root .app-shell :is(.responses-delete-button, .dashboard-danger-button):disabled {
     opacity: .55;
     cursor: not-allowed;
     box-shadow: none;

@@ -308,8 +308,9 @@
   .deadline-modal-primary-grid { grid-template-columns: minmax(0, 1fr); }
   .deadline-modal-actions > * { flex: 1 1 120px; min-height: 44px; }
   :root .app-shell .dashboard-delete-modal-actions > button {
+    --dialog-action-min-height: 44px;
     flex: 1 1 0;
-    min-height: 44px;
+    min-height: var(--dialog-action-min-height);
     justify-content: center;
     border-radius: 22px;
     font-weight: 500;
