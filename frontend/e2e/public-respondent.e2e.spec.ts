@@ -111,7 +111,9 @@ test("supports mobile completion, retry and editing an existing response", async
   await expect(completionPanel.getByRole("button", { name: "Редактировать ответ" })).toBeInViewport();
   await expect(completionPanel.getByText("Спасибо за Ваш ответ!", { exact: true })).toHaveCSS("font-size", "22px");
   await page.reload();
-  await expect(page.getByText("Вы уже отправляли ответ на эту форму.")).toBeVisible();
+  const alreadySubmitted = page.getByText("Вы уже отправляли ответ на эту форму.", { exact: true });
+  await expect(alreadySubmitted).toHaveCSS("font-size", "22px");
+  await expect(alreadySubmitted).toHaveCSS("font-weight", "700");
   await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toHaveCount(0);
   await page.getByRole("button", { name: "Редактировать ответ" }).click();
   await expect(page.getByRole("textbox", { name: "Имя" })).toHaveValue("Тест");
@@ -134,7 +136,9 @@ test("confirms a response without an editing action when editing is disabled", a
   await expect(thanks).toHaveCSS("font-weight", "700");
   await expect(page.getByRole("button", { name: "Редактировать ответ" })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText("Вы уже отправляли ответ на эту форму.")).toBeVisible();
+  const alreadySubmitted = page.getByText("Вы уже отправляли ответ на эту форму.", { exact: true });
+  await expect(alreadySubmitted).toHaveCSS("font-size", "28px");
+  await expect(alreadySubmitted).toHaveCSS("font-weight", "700");
   await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Редактировать ответ" })).toHaveCount(0);
   expect(submissions).toHaveLength(1);
