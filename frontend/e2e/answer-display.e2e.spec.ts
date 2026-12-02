@@ -25,7 +25,10 @@ test("Other text, matrix labels and smiley colors agree in answers and readonly 
   await page.getByRole("button", { name: "Открыть Ответ Анна", exact: true }).click();
   const selected = page.locator(".response-preview-drawer .sd-rating__item-smiley--selected");
   await expect(selected).toBeVisible();
-  const color = await selected.evaluate(el => getComputedStyle(el).backgroundColor);
+  const color = await selected.evaluate(async element => {
+    await Promise.all(element.getAnimations().map(animation => animation.finished));
+    return getComputedStyle(element).backgroundColor;
+  });
   expect(color).not.toMatch(/rgba?\((?:0, 0, 0|18, 18, 18|24, 24, 24)/);
   await expect(selected).toHaveCSS("fill", "rgb(255, 255, 255)");
   await page.screenshot({ path: testInfo.outputPath("answer-preview.png"), fullPage: true });
