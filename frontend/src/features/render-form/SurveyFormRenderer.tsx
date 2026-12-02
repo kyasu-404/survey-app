@@ -57,7 +57,12 @@ import {
 import { getOrCreateResponseBrowserId } from "../../shared/lib/responseBrowserId";
 import { readLocalSurveyFile } from "./surveyFilePreview";
 import { installRatingFeedback } from "./ratingFeedback";
-import { configurePublicSurvey, preparePublicSurveyQuestion, type PublicSurveyExperience } from "./publicSurveyExperience";
+import {
+  configurePublicSurvey,
+  preparePublicSurveyQuestion,
+  PublicSurveyCompletionActionContext,
+  type PublicSurveyExperience,
+} from "./publicSurveyExperience";
 import { Icon } from "../../shared/ui/Icon";
 import "./SurveyFormRenderer.css";
 
@@ -792,7 +797,7 @@ export function SurveyFormRenderer({
 
   const alreadySubmitted = savedResponse?.status === "already_submitted" && !isEditingResponse;
   const editAction = canEditSavedResponse && !isEditingResponse && (
-    <button className={publicTitle ? "button-primary survey-edit-response-button" : undefined} type="button" onClick={handleStartResponseEditing}>
+    <button className={publicTitle ? "button-primary" : undefined} type="button" onClick={handleStartResponseEditing}>
       {publicTitle ? <><Icon name="edit" size={18} />Редактировать ответ</> : "Редактировать"}
     </button>
   );
@@ -826,8 +831,10 @@ export function SurveyFormRenderer({
       )}
       {!alreadySubmitted && !isRestoringOrganizationDraft && (
         <>
-          <Survey model={model} />
-          {editAction && <div className={publicTitle ? "survey-completion-actions" : "survey-response-already-submitted"}>{editAction}</div>}
+          <PublicSurveyCompletionActionContext.Provider value={editAction}>
+            <Survey model={model} />
+          </PublicSurveyCompletionActionContext.Provider>
+          {!publicTitle && editAction && <div className="survey-response-already-submitted">{editAction}</div>}
         </>
       )}
     </div>

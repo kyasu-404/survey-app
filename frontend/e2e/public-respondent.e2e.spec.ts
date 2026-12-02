@@ -107,7 +107,9 @@ test("supports mobile completion, retry and editing an existing response", async
   await expect(page.locator(".survey-completion")).toBeFocused();
   await expect(page.getByRole("heading", { name: "Ответ отправлен" })).toHaveCount(0);
   expect(submissions).toEqual(Array(2).fill({ org: organization.id, name: "Тест", count: 43 }));
-  await expect(page.getByRole("button", { name: "Редактировать ответ" })).toBeInViewport();
+  const completionPanel = page.locator(".sd-root-modern").filter({ has: page.locator(".survey-completion") });
+  await expect(completionPanel.getByRole("button", { name: "Редактировать ответ" })).toBeInViewport();
+  await expect(completionPanel.getByText("Спасибо за Ваш ответ!", { exact: true })).toHaveCSS("font-size", "22px");
   await page.reload();
   await expect(page.getByText("Вы уже отправляли ответ на эту форму.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toHaveCount(0);
@@ -127,6 +129,9 @@ test("confirms a response without an editing action when editing is disabled", a
   await page.getByRole("spinbutton", { name: "Количество" }).fill("43");
   await page.getByRole("button", { name: "Отправить", exact: true }).click();
   await expect(page.locator(".toast-container").getByText("Ответ отправлен", { exact: true })).toBeVisible();
+  const thanks = page.locator(".survey-completion").getByText("Спасибо за Ваш ответ!", { exact: true });
+  await expect(thanks).toHaveCSS("font-size", "28px");
+  await expect(thanks).toHaveCSS("font-weight", "700");
   await expect(page.getByRole("button", { name: "Редактировать ответ" })).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("Вы уже отправляли ответ на эту форму.")).toBeVisible();

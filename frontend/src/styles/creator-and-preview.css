@@ -236,8 +236,8 @@
     justify-items: center;
   }
 
-  .survey-page.survey-page-shell:not(.builder-preview-tab-shell) .survey-page-card .sd-root-modern,
-  .survey-page.survey-page-shell:not(.builder-preview-tab-shell) .survey-page-card .sd-root-modern__wrapper {
+  .survey-page.survey-page-shell:not(.builder-preview-tab-shell) .survey-page-card:not(:has(.survey-completion))
+    :is(.sd-root-modern, .sd-root-modern__wrapper) {
     min-height: 100svh;
   }
 

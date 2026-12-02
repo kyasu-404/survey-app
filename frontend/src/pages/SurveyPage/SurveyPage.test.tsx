@@ -191,13 +191,13 @@ describe("SurveyPage", () => {
       /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*\.survey-page\.survey-page-shell:not\(\.builder-preview-tab-shell\)\s+\.survey-page-card\s*\{[^}]*border-radius:\s*20px\s*!important;/,
     );
     expect(css).toMatch(
-      /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*\.survey-page\.survey-page-shell:not\(\.builder-preview-tab-shell\)\s+\.survey-page-card\s+\.sd-root-modern,\s*\.survey-page\.survey-page-shell:not\(\.builder-preview-tab-shell\)\s+\.survey-page-card\s+\.sd-root-modern__wrapper\s*\{[^}]*min-height:\s*100svh;/,
+      /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*\.survey-page\.survey-page-shell:not\(\.builder-preview-tab-shell\)\s+\.survey-page-card:not\(:has\(\.survey-completion\)\)\s+:is\(\.sd-root-modern,\s*\.sd-root-modern__wrapper\)\s*\{[^}]*min-height:\s*100svh;/,
     );
     expect(css).toMatch(
       /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*\.survey-runtime-surface\.survey-page-card \.sd-container-modern__title,\s*\.survey-runtime-surface\.survey-page-card \.sv-header\s*\{[^}]*border-radius:\s*20px 20px 0 0;/s,
     );
     expect(css).not.toMatch(
-      /\.survey-page\.survey-page-shell:not\(\.builder-preview-tab-shell\)\s+\.survey-page-card\s+\.sd-root-modern,[^{]*\{[^}]*--sjs-general-backcolor:/s,
+      /\.survey-page\.survey-page-shell:not\(\.builder-preview-tab-shell\)\s+\.survey-page-card:not\(:has\(\.survey-completion\)\)\s+:is\(\.sd-root-modern,\s*\.sd-root-modern__wrapper\)\s*\{[^}]*--sjs-general-backcolor:/s,
     );
     expect(css).not.toMatch(/\.survey-page[^}]*\.sd-container-modern[^}]*background:\s*#f2eee8\s*!important/s);
     expect(css).not.toMatch(/\.survey-page[^}]*\.sv-header[^}]*background:\s*#fffdf9\s*!important/s);

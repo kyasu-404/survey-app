@@ -1,16 +1,19 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { createContext, useCallback, useSyncExternalStore, type ReactNode } from "react";
 import type { Model, Question, QuestionCustomModel, QuestionDropdownModel, QuestionFileModel } from "survey-core";
 import { ReactElementFactory } from "survey-react-ui";
 import { ORGANIZATION_QUESTION_TYPE } from "../../entities/organization/model";
 import { MAX_STORAGE_FILE_SIZE_BYTES } from "../../shared/api/storage";
 
 const stepComponent = "app-public-survey-step";
+const completionActionsComponent = "app-public-survey-completion-actions";
 const deadlineFormat = new Intl.DateTimeFormat("ru-RU", {
   dateStyle: "long", timeStyle: "short", timeZone: "Europe/Moscow",
 });
 const sizeFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 
 export type PublicSurveyExperience = { title: string; deadlineAt: string | null };
+
+export const PublicSurveyCompletionActionContext = createContext<ReactNode>(null);
 
 function PublicSurveyStep({ survey, deadlineAt }: { survey: Model; deadlineAt: string | null }) {
   const subscribe = useCallback((listener: () => void) => {
@@ -96,6 +99,12 @@ export function configurePublicSurvey(model: Model, experience: PublicSurveyExpe
     <PublicSurveyStep key={stepComponent} survey={survey} deadlineAt={model.deadlineAt} />
   ));
   model.addLayoutElement({ id: stepComponent, component: stepComponent, container: "contentTop", data: experience });
+  ReactElementFactory.Instance.registerElement(completionActionsComponent, () => (
+    <PublicSurveyCompletionActionContext.Consumer>
+      {action => action && <div className="survey-completion-actions">{action}</div>}
+    </PublicSurveyCompletionActionContext.Consumer>
+  ));
+  model.addLayoutElement({ id: completionActionsComponent, component: completionActionsComponent, container: "footer" });
   model.onErrorCustomText.add((_survey, options) => {
     if (options.name !== "required") return;
     const question = options.obj;
