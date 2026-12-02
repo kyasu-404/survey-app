@@ -355,11 +355,12 @@ describe("SurveyPage", () => {
 
     renderSurveyPage({ initialEntries: ["/form/missing"] });
 
-    expect(await screen.findByRole("heading", { name: "Форма недоступна" })).toBeInTheDocument();
-    expect(screen.getByText("Проверьте ссылку или попросите отправителя прислать актуальную.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Форма не найдена" })).toBeInTheDocument();
+    expect(screen.getByText(/Проверьте ссылку или попросите отправителя прислать актуальную/)).toBeInTheDocument();
   });
 
-  it("keeps an unpublished form unavailable", async () => {
+  it("shows a separate notice when response collection is closed", async () => {
+    getPublicFormClosure.mockResolvedValue("closed");
     getPublicFormById.mockResolvedValue({
       id: "form-closed",
       title: "Закрытая форма",
@@ -369,7 +370,7 @@ describe("SurveyPage", () => {
 
     renderSurveyPage({ initialEntries: ["/form/form-closed"] });
 
-    expect(await screen.findByRole("heading", { name: "Форма недоступна" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Форма закрыта" })).toBeInTheDocument();
     expect(screen.queryByTestId("survey-renderer")).not.toBeInTheDocument();
   });
 });

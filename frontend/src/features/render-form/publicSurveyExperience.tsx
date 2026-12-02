@@ -107,7 +107,3 @@ export function configurePublicSurvey(model: Model, experience: PublicSurveyExpe
     }
   });
 }
-
-export function publicCompletionHtml(message: string, label = "Ответ отправлен") {
-  return `<div class="survey-completion"><h2>${label}</h2>${message}</div>`;
-}

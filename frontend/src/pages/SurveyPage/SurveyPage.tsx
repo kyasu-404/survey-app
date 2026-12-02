@@ -31,14 +31,17 @@ function SurveyStatus({ title, message, retry }: { title: string; message: strin
   );
 }
 
-function SurveyUnavailable({ reason }: { reason?: "deadline" | "limit" | null }) {
+function SurveyUnavailable({ reason }: { reason?: "deadline" | "limit" | "closed" | null }) {
   if (reason === "deadline") {
     return <SurveyStatus title="Приём ответов завершён" message="Срок заполнения формы истёк. Если вам ещё нужно ответить, обратитесь к отправителю ссылки." />;
   }
   if (reason === "limit") {
     return <SurveyStatus title="Достигнут лимит ответов" message="Форма набрала нужное количество ответов. Уточните у отправителя ссылки, можно ли ответить другим способом." />;
   }
-  return <SurveyStatus title="Форма недоступна" message="Проверьте ссылку или попросите отправителя прислать актуальную." />;
+  if (reason === "closed") {
+    return <SurveyStatus title="Форма закрыта" message="Приём ответов закрыт. Чтобы уточнить, можно ли ещё ответить, обратитесь к отправителю ссылки." />;
+  }
+  return <SurveyStatus title="Форма не найдена" message="Форму могли удалить. Проверьте ссылку или попросите отправителя прислать актуальную." />;
 }
 
 function SurveyRendererFallback() {
@@ -197,6 +200,9 @@ export default function SurveyPage() {
     return <SurveyStatus title="Не удалось загрузить форму" message="Проверьте подключение и повторите попытку." retry={() => void surveyQuery.refetch()} />;
   }
   if (!form || (!form.is_public && !isPreview) || (isPrivatePreview && !user?.id)) {
+    if (closureQuery.isError && !isAbortError(closureQuery.error)) {
+      return <SurveyStatus title="Не удалось проверить доступ к форме" message="Проверьте подключение и повторите попытку." retry={() => void closureQuery.refetch()} />;
+    }
     return <SurveyUnavailable reason={closureQuery.data} />;
   }
   const personalError = personalQuery.error;

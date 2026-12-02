@@ -528,7 +528,7 @@ export async function fetchPublicFormClosure(id: string, options: RequestSignalO
   );
   if (error?.code === "22P02" || error?.code === "PGRST202") return null;
   if (error) throw error;
-  return data === "deadline" || data === "limit" ? data : null;
+  return data === "deadline" || data === "limit" || data === "closed" ? data : null;
 }
 
 export async function insertForm(payload: {

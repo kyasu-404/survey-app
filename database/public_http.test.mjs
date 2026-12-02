@@ -99,6 +99,7 @@ test("PostgREST: anonymous public links without forms enumeration", { skip: !adm
   const privateForm = randomUUID();
   const expiredForm = randomUUID();
   const missingForm = randomUUID();
+  const removedForm = randomUUID();
   const schema = { pages: [{ elements: [{ type: "text", name: "answer" }] }] };
   let storedSchema;
 
@@ -128,7 +129,11 @@ test("PostgREST: anonymous public links without forms enumeration", { skip: !adm
       }
     });
     await t.test(`${label}: closed links expose only a reason`, async () => {
-      for (const [id, reason] of [[publicForm, null], [privateForm, null], [expiredForm, "deadline"], [missingForm, null]]) {
+      await db.query(`insert into public.forms(id,title,author_id,form_type,form_reason,schema,is_public)
+        values($1,'Closed then removed',$2,'anketa','plan',$3,false)`, [removedForm, owner, schema]);
+      assert.deepEqual(await request("/rpc/get_public_form_closure", { p_form_id: removedForm }), { status: 200, body: "closed" });
+      await db.query("delete from public.forms where id=$1", [removedForm]);
+      for (const [id, reason] of [[publicForm, null], [privateForm, "closed"], [expiredForm, "deadline"], [missingForm, null], [removedForm, null]]) {
         const result = await request("/rpc/get_public_form_closure", { p_form_id: id });
         assert.deepEqual(result, { status: 200, body: reason });
       }
@@ -187,6 +192,7 @@ test("PostgREST: anonymous public links without forms enumeration", { skip: !adm
     await stopApi();
     await db.query(await readFile(new URL("./migrations/202611111230_public_form_links.sql", import.meta.url), "utf8"));
     await db.query(await readFile(new URL("./migrations/202612021300_public_form_closure.sql", import.meta.url), "utf8"));
+    await db.query(await readFile(new URL("./migrations/202612022100_public_form_manual_closure.sql", import.meta.url), "utf8"));
     await startApi();
     await verifyContract("Additive migration");
   } finally {

@@ -5,7 +5,7 @@ const organization = { id: "40000000-0000-4000-8000-000000000001", organization_
 const url = `/form/${formId}`;
 type Answers = Record<string, unknown>;
 
-async function mockPublicForm(page: Page, options: { unavailable?: "deadline" | "limit" | null; failLoad?: boolean; editable?: boolean; rejectSubmission?: boolean } = {}) {
+async function mockPublicForm(page: Page, options: { unavailable?: "deadline" | "limit" | "closed" | null; failLoad?: boolean; editable?: boolean; rejectSubmission?: boolean } = {}) {
   let loadFailures = options.failLoad ? 2 : 0;
   let saved: Answers | undefined;
   let rejectSubmission = options.rejectSubmission ?? true;
@@ -75,7 +75,10 @@ test("restores the school selected on an earlier page", async ({ page }) => {
   await page.getByRole("button", { name: "Назад" }).click();
   await expect(page.getByText("ГБОУ 362", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Имя" })).toHaveValue("Тест");
-  await expect(page.getByRole("status")).toContainText("Черновик восстановлен");
+  const restored = page.locator(".toast-container").getByText("Черновик восстановлен", { exact: true });
+  await expect(restored).toBeVisible();
+  await expect(page.locator("main").getByText("Черновик восстановлен")).toHaveCount(0);
+  await expect(restored).toHaveCount(0, { timeout: 8000 });
 });
 
 test("supports mobile completion, retry and editing an existing response", async ({ page }) => {
@@ -100,17 +103,21 @@ test("supports mobile completion, retry and editing an existing response", async
   await expect(page.locator(".survey-submit-error")).toContainText("Проверьте данные ответа.");
   await expect(number).toHaveValue("43");
   await submit.click();
-  await expect(page.getByRole("heading", { name: "Ответ отправлен" })).toBeFocused();
+  await expect(page.locator(".toast-container").getByText("Ответ отправлен", { exact: true })).toBeVisible();
+  await expect(page.locator(".survey-completion")).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Ответ отправлен" })).toHaveCount(0);
   expect(submissions).toEqual(Array(2).fill({ org: organization.id, name: "Тест", count: 43 }));
   await expect(page.getByRole("button", { name: "Редактировать ответ" })).toBeInViewport();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toBeVisible();
+  await expect(page.getByText("Вы уже отправляли ответ на эту форму.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toHaveCount(0);
   await page.getByRole("button", { name: "Редактировать ответ" }).click();
   await expect(page.getByRole("textbox", { name: "Имя" })).toHaveValue("Тест");
   await page.getByRole("textbox", { name: "Имя" }).fill("Уточнено");
   await page.getByRole("button", { name: "Далее" }).click();
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
-  await expect(page.getByRole("heading", { name: "Изменения сохранены" })).toBeVisible();
+  await expect(page.locator(".toast-container").getByText("Изменения сохранены", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Изменения сохранены" })).toHaveCount(0);
 });
 
 test("confirms a response without an editing action when editing is disabled", async ({ page }) => {
@@ -119,15 +126,16 @@ test("confirms a response without an editing action when editing is disabled", a
   await reachSecondStep(page);
   await page.getByRole("spinbutton", { name: "Количество" }).fill("43");
   await page.getByRole("button", { name: "Отправить", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ответ отправлен" })).toBeVisible();
+  await expect(page.locator(".toast-container").getByText("Ответ отправлен", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Редактировать ответ" })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toBeVisible();
+  await expect(page.getByText("Вы уже отправляли ответ на эту форму.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Редактировать ответ" })).toHaveCount(0);
   expect(submissions).toHaveLength(1);
 });
 
-for (const [unavailable, heading] of [["deadline", "Приём ответов завершён"], ["limit", "Достигнут лимит ответов"], [null, "Форма недоступна"]] as const) {
+for (const [unavailable, heading] of [["deadline", "Приём ответов завершён"], ["limit", "Достигнут лимит ответов"], ["closed", "Форма закрыта"], [null, "Форма не найдена"]] as const) {
   test(`explains why a public link is unavailable (${unavailable})`, async ({ page }) => {
     await mockPublicForm(page, { unavailable });
     await page.goto(url);

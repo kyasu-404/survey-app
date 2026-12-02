@@ -57,7 +57,8 @@ import {
 import { getOrCreateResponseBrowserId } from "../../shared/lib/responseBrowserId";
 import { readLocalSurveyFile } from "./surveyFilePreview";
 import { installRatingFeedback } from "./ratingFeedback";
-import { configurePublicSurvey, preparePublicSurveyQuestion, publicCompletionHtml, type PublicSurveyExperience } from "./publicSurveyExperience";
+import { configurePublicSurvey, preparePublicSurveyQuestion, type PublicSurveyExperience } from "./publicSurveyExperience";
+import { Icon } from "../../shared/ui/Icon";
 import "./SurveyFormRenderer.css";
 
 surveyLocalization.defaultLocale = "ru";
@@ -305,6 +306,7 @@ export function SurveyFormRenderer({
   const [directoryAttempt, setDirectoryAttempt] = useState(0);
   const surveyRoot = useRef<HTMLDivElement>(null);
   const restoredOrganizationDraftModel = useRef<Model>();
+  const announcedDraftKey = useRef<string>();
   const publicTitle = publicExperience?.title;
   const publicDeadline = publicExperience?.deadlineAt;
   const [fileError, setFileError] = useState<string | null>(null);
@@ -322,7 +324,7 @@ export function SurveyFormRenderer({
     () => (isInteractiveMode ? getSurveyResponseDraftStorageKey(personalOrganization ? `${formId}:organization:${personalOrganization.id}` : formId, respondentId) : null),
     [formId, isInteractiveMode, personalOrganization, respondentId],
   );
-  const { model, uploadedFiles, savedDraft, completionMessage } = useMemo(() => {
+  const { model, uploadedFiles, savedDraft } = useMemo(() => {
     registerCustomSurveyQuestionTypes();
     const safeSchema = sanitizeSurveySchema(schema);
     const resolvedSchema = resolveDefaultSurveyLogo(
@@ -345,7 +347,7 @@ export function SurveyFormRenderer({
     (nextModel as Model & { showQuestionNumbers?: boolean | string }).showQuestionNumbers = false;
     nextModel.completeText = resolvedRenderMode === "preview-navigable" ? "Завершить" : "Отправить";
     const completionMessage = sanitizeSurveyHtml(resolvedSchema.completedHtml ?? DEFAULT_COMPLETED_HTML);
-    nextModel.completedHtml = publicTitle ? publicCompletionHtml(completionMessage) : completionMessage;
+    nextModel.completedHtml = publicTitle ? `<div class="survey-completion">${completionMessage}</div>` : completionMessage;
     if (publicTitle) configurePublicSurvey(nextModel, { title: publicTitle, deadlineAt: publicDeadline ?? null });
     const savedDraft = !initialData && isInteractiveMode
       ? loadSurveyResponseDraft(responseDraftStorageKey)
@@ -371,13 +373,20 @@ export function SurveyFormRenderer({
     };
     nextModel.onQuestionCreated.add((_sender, { question }) => prepareQuestion(question));
     nextModel.getAllQuestions(false, false, true).forEach(prepareQuestion);
-    return { model: nextModel, uploadedFiles: localFiles, savedDraft, completionMessage };
+    return { model: nextModel, uploadedFiles: localFiles, savedDraft };
   }, [allowAnonymousUploads, initialData, initialPageNo, isInteractiveMode, resolvedRenderMode, responseDraftStorageKey, schema, theme, personalOrganization, personalToken, usesOrganizationDirectory, publicTitle, publicDeadline]);
   const needsOrganizationDraft = Boolean(savedDraft && usesOrganizationDirectory && !personalOrganization && !savedResponse);
   const isRestoringOrganizationDraft = needsOrganizationDraft && (
     organizationDraftState?.model !== model || !organizationDraftState.ready
   );
   const directoryRestoreFailed = isRestoringOrganizationDraft && organizationDraftState?.model === model;
+
+  useEffect(() => {
+    if (!publicTitle || !responseDraftStorageKey || !savedDraft || savedResponse || isRestoringOrganizationDraft
+      || announcedDraftKey.current === responseDraftStorageKey) return;
+    announcedDraftKey.current = responseDraftStorageKey;
+    showToast("Черновик восстановлен", "success");
+  }, [publicTitle, responseDraftStorageKey, savedDraft, savedResponse, isRestoringOrganizationDraft, showToast]);
 
   useEffect(() => {
     draftCompletedRef.current = false;
@@ -644,12 +653,11 @@ export function SurveyFormRenderer({
             status: "submitted",
             data: updatedResponse.data,
           });
-          if (publicTitle) sender.completedHtml = publicCompletionHtml(completionMessage, "Изменения сохранены");
           setIsEditingResponse(false);
           draftCompletedRef.current = true;
           cancelDraftSave();
           clearSurveyResponseDraft(responseDraftStorageKey);
-          if (!publicTitle) showToast("Изменения ответа сохранены", "success");
+          showToast(publicTitle ? "Изменения сохранены" : "Изменения ответа сохранены", "success");
           return;
         }
 
@@ -682,7 +690,7 @@ export function SurveyFormRenderer({
           return;
         }
 
-        if (!publicTitle) showToast("Ответ успешно отправлен", "success");
+        showToast(publicTitle ? "Ответ отправлен" : "Ответ успешно отправлен", "success");
       } catch (error) {
         options.allowComplete = false;
         options.allow = false;
@@ -721,7 +729,6 @@ export function SurveyFormRenderer({
     };
   }, [
     allowAnonymousUploads,
-    completionMessage,
     existingResponse,
     formId,
     isEditingResponse,
@@ -749,16 +756,16 @@ export function SurveyFormRenderer({
       if (!root) return;
 
       // SurveyJS may announce completion before React commits the result screen.
-      const focusHeading = () => {
-        const heading = root.querySelector<HTMLElement>(".survey-completion h2");
-        if (!heading) return;
+      const focusResult = () => {
+        const result = root.querySelector<HTMLElement>(".survey-completion");
+        if (!result) return;
         completionObserver?.disconnect();
-        heading.tabIndex = -1;
-        heading.focus();
+        result.tabIndex = -1;
+        result.focus();
       };
-      completionObserver = new MutationObserver(focusHeading);
+      completionObserver = new MutationObserver(focusResult);
       completionObserver.observe(root, { childList: true, subtree: true });
-      focusHeading();
+      focusResult();
     };
     model.onComplete.add(focusConfirmation);
     return () => {
@@ -785,7 +792,9 @@ export function SurveyFormRenderer({
 
   const alreadySubmitted = savedResponse?.status === "already_submitted" && !isEditingResponse;
   const editAction = canEditSavedResponse && !isEditingResponse && (
-    <button className={publicTitle ? "app-button" : undefined} type="button" onClick={handleStartResponseEditing}>{publicTitle ? "Редактировать ответ" : "Редактировать"}</button>
+    <button className={publicTitle ? "button-primary survey-edit-response-button" : undefined} type="button" onClick={handleStartResponseEditing}>
+      {publicTitle ? <><Icon name="edit" size={18} />Редактировать ответ</> : "Редактировать"}
+    </button>
   );
 
   return (
@@ -811,14 +820,12 @@ export function SurveyFormRenderer({
       )}
       {alreadySubmitted && (
         <div className="survey-response-already-submitted" role="status">
-          {publicTitle && <h1>Ответ уже отправлен</h1>}
           <p>Вы уже отправляли ответ на эту форму.</p>
           {editAction}
         </div>
       )}
       {!alreadySubmitted && !isRestoringOrganizationDraft && (
         <>
-          {publicTitle && savedDraft && !savedResponse && <p className="survey-draft-state" role="status">Черновик восстановлен</p>}
           <Survey model={model} />
           {editAction && <div className={publicTitle ? "survey-completion-actions" : "survey-response-already-submitted"}>{editAction}</div>}
         </>

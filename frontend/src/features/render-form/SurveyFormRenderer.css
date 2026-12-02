@@ -153,12 +153,6 @@
   padding: clamp(24px, 5vw, 48px) 20px;
 }
 
-.survey-renderer-public .survey-completion h2 {
-  margin: 0 0 8px;
-  font-size: clamp(1.5rem, 5vw, 2rem);
-  line-height: 1.25;
-}
-
 .survey-renderer-public .survey-completion .survey-complete-message {
   min-height: 0;
   padding: 0;
@@ -173,14 +167,15 @@
   padding: 12px 20px 24px;
 }
 
-.survey-completion-actions .app-button {
+.survey-renderer-public .survey-edit-response-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 44px;
-}
-
-.survey-renderer-public .survey-response-already-submitted h1 {
-  margin: 0;
-  text-align: center;
-  font-size: clamp(1.5rem, 5vw, 2rem);
+  padding-inline: 18px;
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
 .survey-renderer-public .survey-response-already-submitted p {

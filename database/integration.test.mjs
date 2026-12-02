@@ -235,6 +235,7 @@ test("PostgreSQL: bootstrap, additive migration and attachment/deletion contenti
         `);
         await db.query(notificationFeedPerformanceMigration);
         await db.query(await source("./migrations/202612021300_public_form_closure.sql"));
+        await db.query(await source("./migrations/202612022100_public_form_manual_closure.sql"));
         const { rows: cleanupRuns } = await db.query(`
           select id, ran_at, removed_count, completed
           from survey_automation.notification_cleanup_runs order by ran_at

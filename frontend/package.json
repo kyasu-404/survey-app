@@ -30,7 +30,7 @@
     "qrcode": "^1.5.4",
     "react": "^18",
     "react-dom": "^18",
-    "react-router-dom": "7.18.4",
+    "react-router-dom": "7.18.5",
     "survey-core": "2.5.35",
     "survey-creator-core": "2.5.35",
     "survey-creator-react": "2.5.35",
