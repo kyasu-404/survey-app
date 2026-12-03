@@ -5,7 +5,13 @@ const organization = { id: "40000000-0000-4000-8000-000000000001", organization_
 const url = `/form/${formId}`;
 type Answers = Record<string, unknown>;
 
-async function mockPublicForm(page: Page, options: { unavailable?: "deadline" | "limit" | "closed" | null; failLoad?: boolean; editable?: boolean; rejectSubmission?: boolean } = {}) {
+async function mockPublicForm(page: Page, options: {
+  unavailable?: "deadline" | "limit" | "closed" | null;
+  failLoad?: boolean;
+  editable?: boolean;
+  rejectSubmission?: boolean;
+  completedHtmlOnCondition?: { expression: string; html: string }[];
+} = {}) {
   let loadFailures = options.failLoad ? 2 : 0;
   let saved: Answers | undefined;
   let rejectSubmission = options.rejectSubmission ?? true;
@@ -22,16 +28,20 @@ async function mockPublicForm(page: Page, options: { unavailable?: "deadline" | 
         return route.fulfill({ json: {
           id: formId, title: "Анкета для школ", is_public: true, form_type: "anketa",
           deadline_at: "2099-12-01T10:00:00Z", allow_response_editing: options.editable ?? true,
-          schema: { description: "Для представителей школ", pages: [
-            { name: "school", title: "Организация", elements: [
-              { type: "organization", name: "org", title: "Номер ОУ", isRequired: true },
-              { type: "text", name: "name", title: "Имя", isRequired: true },
-            ] },
-            { name: "results", elements: [
-              { type: "number", name: "count", title: "Количество", isRequired: true },
-              { type: "file", name: "attachment", title: "Вложение", description: "Прикрепите утверждённый план.", acceptedTypes: ".pdf, .docx", allowMultiple: true, maxSize: 5242880 },
-            ] },
-          ] },
+          schema: {
+            description: "Для представителей школ",
+            completedHtmlOnCondition: options.completedHtmlOnCondition,
+            pages: [
+              { name: "school", title: "Организация", elements: [
+                { type: "organization", name: "org", title: "Номер ОУ", isRequired: true },
+                { type: "text", name: "name", title: "Имя", isRequired: true },
+              ] },
+              { name: "results", elements: [
+                { type: "number", name: "count", title: "Количество", isRequired: true },
+                { type: "file", name: "attachment", title: "Вложение", description: "Прикрепите утверждённый план.", acceptedTypes: ".pdf, .docx", allowMultiple: true, maxSize: 5242880 },
+              ] },
+            ],
+          },
         } });
       case "get_public_form_closure": return route.fulfill({ json: options.unavailable ?? null });
       case "list_form_organizations": return route.fulfill({ json: [organization] });
@@ -111,6 +121,8 @@ test("supports mobile completion, retry and editing an existing response", async
   await expect(page.getByRole("heading", { name: "Ответ отправлен" })).toHaveCount(0);
   expect(submissions).toEqual(Array(2).fill({ org: organization.id, name: "Тест", count: 43 }));
   const completionPanel = page.locator(".sd-root-modern").filter({ has: page.locator(".survey-completion") });
+  await expect(completionPanel.locator(".survey-completion-icon")).toBeVisible();
+  expect((await completionPanel.boundingBox())!.height).toBeGreaterThanOrEqual(843);
   await expect(completionPanel.getByRole("button", { name: "Редактировать ответ" })).toBeInViewport();
   await expect(completionPanel.getByText("Спасибо за Ваш ответ!", { exact: true })).toHaveCSS("font-size", "22px");
   await page.reload();
@@ -134,7 +146,17 @@ test("confirms a response without an editing action when editing is disabled", a
   await page.getByRole("spinbutton", { name: "Количество" }).fill("43");
   await page.getByRole("button", { name: "Отправить", exact: true }).click();
   await expect(page.locator(".toast-container").getByText("Ответ отправлен", { exact: true })).toBeVisible();
-  const thanks = page.locator(".survey-completion").getByText("Спасибо за Ваш ответ!", { exact: true });
+  const completion = page.locator(".sd-completedpage");
+  await expect(completion.getByText("Вы можете закрыть эту страницу.", { exact: true })).toBeVisible();
+  expect((await completion.boundingBox())!.height).toBeGreaterThanOrEqual(300);
+  expect((await page.locator(".survey-page-card").boundingBox())!.width).toBeLessThanOrEqual(736);
+  const thanks = completion.getByText("Спасибо за Ваш ответ!", { exact: true });
+  const marker = completion.locator(".survey-completion-icon");
+  await expect(marker).toBeVisible();
+  const markerBounds = (await marker.boundingBox())!;
+  const thanksBounds = (await thanks.boundingBox())!;
+  expect(markerBounds.y + markerBounds.height).toBeLessThan(thanksBounds.y);
+  expect(markerBounds.x + markerBounds.width / 2).toBeCloseTo(thanksBounds.x + thanksBounds.width / 2, 0);
   await expect(thanks).toHaveCSS("font-size", "28px");
   await expect(thanks).toHaveCSS("font-weight", "700");
   await expect(page.getByRole("button", { name: "Редактировать ответ" })).toHaveCount(0);
@@ -145,6 +167,21 @@ test("confirms a response without an editing action when editing is disabled", a
   await expect(page.getByRole("heading", { name: "Ответ уже отправлен" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Редактировать ответ" })).toHaveCount(0);
   expect(submissions).toHaveLength(1);
+});
+
+test("renders the author's conditional message inside the completion panel", async ({ page }) => {
+  await mockPublicForm(page, {
+    rejectSubmission: false,
+    completedHtmlOnCondition: [{ expression: "{count} = 43", html: "<p><strong>Материалы получены.</strong></p>" }],
+  });
+  await page.goto(url);
+  await reachSecondStep(page);
+  await page.getByRole("spinbutton", { name: "Количество" }).fill("43");
+  await page.getByRole("button", { name: "Отправить", exact: true }).click();
+  const completion = page.locator(".survey-completion");
+  await expect(completion.locator("strong")).toHaveText("Материалы получены.");
+  await expect(completion.getByText("Вы можете закрыть эту страницу.", { exact: true })).toBeVisible();
+  await expect(completion.getByText("Спасибо за Ваш ответ!")).toHaveCount(0);
 });
 
 for (const [unavailable, heading] of [["deadline", "Приём ответов завершён"], ["limit", "Достигнут лимит ответов"], ["closed", "Форма закрыта"], [null, "Форма не найдена"]] as const) {

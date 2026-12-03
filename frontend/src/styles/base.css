@@ -165,40 +165,6 @@ textarea {
   box-shadow: 0 6px 18px rgba(148, 163, 184, 0.12);
 }
 
-.app-button:hover,
-.button-link:hover,
-.button-primary:hover,
-.sidebar-toggle-button:hover,
-.sidebar-open-button:hover,
-.logout-button:hover,
-.dashboard-refresh-button:hover,
-.users-page-retry-button:hover,
-.deadline-clear-button:hover,
-.deadline-save-button:hover,
-.responses-export-button:hover,
-.dashboard-load-more-button:hover,
-.dashboard-danger-button:hover,
-.dashboard-info-button:hover,
-.dashboard-view-button:hover,
-.dashboard-qr-close-button:hover,
-.response-preview-close:hover,
-.template-preview-close:hover,
-.users-yellow-button:hover,
-.users-danger-button:hover,
-.users-neutral-button:hover,
-.users-status-button:hover,
-.form-status-button:hover,
-.deadline-action-cancel-button:hover,
-.deadline-action-clear-button:hover,
-.deadline-action-save-button:hover,
-.templates-use-button:hover,
-.templates-share-button:hover {
-  border-color: rgba(37, 99, 235, 0.45);
-  background: #f7fbff;
-  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.12);
-  transform: translateY(-1px);
-}
-
 .app-button:disabled,
 .button-link:disabled,
 .button-primary:disabled,

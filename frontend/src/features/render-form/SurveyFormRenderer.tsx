@@ -361,6 +361,12 @@ export function SurveyFormRenderer({
     installRatingFeedback(nextModel);
     nextModel.onProcessHtml.add((_sender: Model, options: ProcessHtmlEvent) => {
       options.html = sanitizeSurveyHtml(options.html);
+      if (publicTitle && options.reason === "completed") {
+        options.html = `<div class="survey-completion">
+          <span class="survey-completion-icon" aria-hidden="true"></span>
+          ${options.html}<p class="survey-completion-note">Вы можете закрыть эту страницу.</p>
+        </div>`;
+      }
     });
     nextModel.onNavigateToUrl.add((_sender: Model, options: NavigateToUrlEvent) => {
       options.allow = isSafeSurveyNavigationUrl(options.url);
@@ -372,7 +378,12 @@ export function SurveyFormRenderer({
     (nextModel as Model & { showQuestionNumbers?: boolean | string }).showQuestionNumbers = false;
     nextModel.completeText = resolvedRenderMode === "preview-navigable" ? "Завершить" : "Отправить";
     const completionMessage = sanitizeSurveyHtml(resolvedSchema.completedHtml ?? DEFAULT_COMPLETED_HTML);
-    nextModel.completedHtml = publicTitle ? `<div class="survey-completion">${completionMessage}</div>` : completionMessage;
+    nextModel.completedHtml = completionMessage;
+    if (publicTitle) {
+      // SurveyJS only processes nonempty messages, even when the author leaves one blank.
+      nextModel.completedHtml ||= " ";
+      for (const condition of nextModel.completedHtmlOnCondition) condition.html ||= " ";
+    }
     if (publicTitle) configurePublicSurvey(nextModel, { title: publicTitle, deadlineAt: publicDeadline ?? null });
     const savedDraft = !initialData && isInteractiveMode
       ? loadSurveyResponseDraft(responseDraftStorageKey)
