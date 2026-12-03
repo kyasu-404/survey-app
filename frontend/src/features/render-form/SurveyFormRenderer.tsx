@@ -122,20 +122,40 @@ type SurveyModelWithOptionalUIState = Model & {
 
 const disabledDropdownAutofocusSelector = ".surveyjs-dropdown-autofocus-disabled";
 
-function prepareFileQuestionActions(question: Question) {
-  if (question.getType() === "file") {
-    // SurveyJS batches the initial action list asynchronously. Flush it before
-    // React mounts, otherwise an update between render and subscription can be lost.
-    (question as QuestionFileModel).actionsContainer.flushUpdates();
+function getAcceptedFileFormats(file: QuestionFileModel) {
+  const formats = file.renderedAcceptedTypes?.trim().split(/\s*,\s*/).filter(Boolean) ?? [];
+  return formats.includes("*") || formats.includes("*/*") ? [] : formats;
+}
+
+function prepareFileQuestion(question: Question) {
+  if (question.getType() !== "file") return;
+  const file = question as QuestionFileModel;
+  if (file.sourceType !== "camera") {
+    const formats = getAcceptedFileFormats(file)
+      .map(format => format.startsWith(".") ? format.slice(1).toUpperCase() : format).join(", ");
+    const bytes = Math.min(file.maxSize > 0 ? file.maxSize : MAX_STORAGE_FILE_SIZE_BYTES, MAX_STORAGE_FILE_SIZE_BYTES);
+    const unit = bytes < 1024 ? 1 : bytes < 1024 * 1024 ? 1024 : 1024 * 1024;
+    const size = (bytes / unit).toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+    const multiple = file.allowMultiple && file.maxFiles !== 1;
+    const hint = `${formats ? formats + " · " : ""}До ${size} ${unit === 1 ? "Б" : unit === 1024 ? "КиБ" : "МиБ"} на файл${multiple ? "\nМожно загрузить несколько файлов" : ""}`;
+    file.chooseButtonCaption = file.allowMultiple ? "Выбрать файлы" : "Выбрать файл";
+    for (const name of ["filePlaceholder", "fileOrPhotoPlaceholder", "noFileChosenCaption"] as const) {
+      const prompt = name === "filePlaceholder" && file.getLocalizableString(name)?.isEmpty !== false
+        ? "или перетащите сюда" : file[name];
+      if (!prompt.endsWith(hint)) file[name] = `${prompt}\n\n${hint}`;
+    }
   }
+
+  // SurveyJS batches the initial action list asynchronously. Flush it before
+  // React mounts, otherwise an update between render and subscription can be lost.
+  file.actionsContainer.flushUpdates();
 }
 
 function getFileFormatError({ question, files }: UploadFilesEvent) {
   if (question?.getType() !== "file") return null;
 
-  const formats = (question as QuestionFileModel).renderedAcceptedTypes?.split(",")
-    .map((format) => format.trim()).filter(Boolean);
-  if (!formats?.length || formats.includes("*") || formats.includes("*/*")) return null;
+  const formats = getAcceptedFileFormats(question as QuestionFileModel);
+  if (!formats.length) return null;
 
   const invalidFile = files.find((file) => {
     const name = file.name.toLowerCase();
@@ -374,7 +394,7 @@ export function SurveyFormRenderer({
     if (personalOrganization) lockPersonalOrganization(nextModel, personalOrganization);
     const prepareQuestion = (question: Question) => {
       if (publicTitle) preparePublicSurveyQuestion(question, Boolean(personalOrganization));
-      prepareFileQuestionActions(question);
+      prepareFileQuestion(question);
     };
     nextModel.onQuestionCreated.add((_sender, { question }) => prepareQuestion(question));
     nextModel.getAllQuestions(false, false, true).forEach(prepareQuestion);

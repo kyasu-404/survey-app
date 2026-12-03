@@ -96,3 +96,47 @@ test("preview keeps files local, allows required-file navigation and returns to 
   await expect(page.getByPlaceholder("Поиск по названию и автору")).toHaveValue("Карточка");
   expect(pageErrors).toEqual([]);
 });
+
+test("upload limits are shown inside the file area in all form previews", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const attachment = {
+    type: "file", name: "attachment", title: "План мероприятий", description: "Прикрепите утверждённый план.",
+    acceptedTypes: ".pdf, .docx", allowMultiple: true, maxSize: 5 * 1024 * 1024,
+  };
+  const { form, formId } = await openSurveyApp(page, { responseCount: 1, elements: [attachment] });
+  const dragArea = page.locator(".survey-renderer .sd-file__drag-area");
+  const checkUploadHint = async () => {
+    await expect(dragArea).toContainText("PDF, DOCX · До 5 МиБ на файл");
+    await expect(dragArea).toContainText("Можно загрузить несколько файлов");
+  };
+
+  await page.locator(".dashboard-form-card").first().click();
+  await checkUploadHint();
+
+  for (const renderMode of ["preview-navigable", "readonly-static"]) {
+    await page.evaluate(mode => history.replaceState({
+      ...history.state, usr: { ...history.state.usr, renderMode: mode },
+    }, ""), renderMode);
+    await page.reload();
+    await checkUploadHint();
+    await expect(dragArea.locator(".sd-file__actions-container")).toBeHidden();
+  }
+
+  await page.goto("/builder/" + formId);
+  await page.getByRole("button", { name: "Редактировать безопасно", exact: true }).click();
+  await page.getByText("Превью", { exact: true }).click();
+  await checkUploadHint();
+
+  await page.goto("/dashboard/forms/" + formId + "/responses");
+  await page.locator(".responses-table").getByRole("button", { name: /^Открыть Ответ/ }).click();
+  await checkUploadHint();
+  await expect(dragArea.locator(".sd-file__actions-container")).toBeHidden();
+
+  const template = { ...form, id: "40000000-0000-4000-8000-000000000001", title: "Шаблон с вложением", form_type: "template" };
+  await page.route("**/list_forms_keyset*", route => route.fulfill({ json: [template] }));
+  await page.route("**/rest/v1/forms?*", route => route.fulfill({ json: template }));
+  await page.goto("/templates");
+  await page.getByRole("button", { name: "Открыть превью шаблона Шаблон с вложением", exact: true }).click();
+  await checkUploadHint();
+  await expect(dragArea.locator(".sd-file__actions-container")).toBeHidden();
+});

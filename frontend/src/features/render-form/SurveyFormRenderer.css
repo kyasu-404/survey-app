@@ -118,13 +118,16 @@
   white-space: pre-line;
 }
 
-.survey-renderer-public .sd-file__drag-area-placeholder {
+.survey-renderer .sd-file__drag-area-placeholder {
+  display: block;
   order: 1;
-  font-size: 0.875rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  overflow: auto;
 }
 
-.survey-renderer-public .sd-file__decorator {
-  gap: 4px;
+.survey-renderer .sd-file__decorator {
+  padding-inline: 8px;
 }
 
 .survey-draft-state,

@@ -2,14 +2,12 @@ import { createContext, useCallback, useSyncExternalStore, type ReactNode } from
 import type { Model, Question, QuestionCustomModel, QuestionDropdownModel, QuestionFileModel } from "survey-core";
 import { ReactElementFactory } from "survey-react-ui";
 import { ORGANIZATION_QUESTION_TYPE } from "../../entities/organization/model";
-import { MAX_STORAGE_FILE_SIZE_BYTES } from "../../shared/api/storage";
 
 const stepComponent = "app-public-survey-step";
 const completionActionsComponent = "app-public-survey-completion-actions";
 const deadlineFormat = new Intl.DateTimeFormat("ru-RU", {
   dateStyle: "long", timeStyle: "short", timeZone: "Europe/Moscow",
 });
-const sizeFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 
 export type PublicSurveyExperience = { title: string; deadlineAt: string | null };
 
@@ -53,37 +51,16 @@ function PublicSurveyStep({ survey, deadlineAt }: { survey: Model; deadlineAt: s
   );
 }
 
-function appendDescription(question: Question, hint: string) {
-  const description = question.description.trim();
-  if (description.split("\n").includes(hint)) return;
-  question.description = description ? `${description}\n${hint}` : hint;
-}
-
 export function preparePublicSurveyQuestion(question: Question, hasPersonalOrganization: boolean) {
   if (question.getType() === ORGANIZATION_QUESTION_TYPE && !hasPersonalOrganization) {
     const dropdown = (question as QuestionCustomModel).contentQuestion as QuestionDropdownModel;
     dropdown.placeholder = "Номер или название";
     dropdown.dropdownListModel.selectCaption = "Открыть список организаций";
-    appendDescription(question, "Введите номер или название");
-  }
-  if (question.getType() !== "file") return;
-
-  const file = question as QuestionFileModel;
-  if (file.sourceType === "camera") return;
-  const rules = file.renderedAcceptedTypes?.split(",").map(rule => rule.trim()).filter(Boolean) ?? [];
-  const formats = rules.length > 0 && !rules.some(rule => rule === "*" || rule === "*/*")
-    ? `Форматы — ${[...new Set(rules)].join(", ")}. `
-    : "";
-  const bytes = Math.min(file.maxSize > 0 ? file.maxSize : MAX_STORAGE_FILE_SIZE_BYTES, MAX_STORAGE_FILE_SIZE_BYTES);
-  const maxSize = bytes < 1024 * 1024
-    ? `${sizeFormat.format(bytes / 1024)} КиБ`
-    : `${sizeFormat.format(bytes / (1024 * 1024))} МиБ`;
-  appendDescription(file, `${formats}До ${maxSize} на файл.${file.allowMultiple ? " Можно выбрать несколько файлов." : ""}`);
-  const caption = file.allowMultiple ? "Выбрать файлы" : "Выбрать файл";
-  file.chooseButtonCaption = caption;
-  file.chooseFileTitle = caption;
-  if (file.sourceType === "file") {
-    file.filePlaceholder = file.allowMultiple ? "Можно перетащить файлы сюда." : "Можно перетащить файл сюда.";
+    const hint = "Введите номер или название";
+    const description = question.description.trim();
+    if (!description.split("\n").includes(hint)) {
+      question.description = description ? description + "\n" + hint : hint;
+    }
   }
 }
 

@@ -29,7 +29,7 @@ async function mockPublicForm(page: Page, options: { unavailable?: "deadline" | 
             ] },
             { name: "results", elements: [
               { type: "number", name: "count", title: "Количество", isRequired: true },
-              { type: "file", name: "attachment", title: "Вложение", acceptedTypes: ".pdf, .docx", allowMultiple: true, maxSize: 5242880 },
+              { type: "file", name: "attachment", title: "Вложение", description: "Прикрепите утверждённый план.", acceptedTypes: ".pdf, .docx", allowMultiple: true, maxSize: 5242880 },
             ] },
           ] },
         } });
@@ -94,7 +94,10 @@ test("supports mobile completion, retry and editing an existing response", async
   await expect(page.getByText("Выберите организацию из списка.")).toBeVisible();
   await reachSecondStep(page);
   await expect(page.getByRole("heading", { name: "Шаг 2 из 2" })).toBeFocused();
-  await expect(page.getByText(/\.pdf, \.docx.*5 МиБ/)).toBeVisible();
+  await expect(page.locator(".sd-file__drag-area")).toContainText("PDF, DOCX · До 5 МиБ на файл");
+  await expect(page.locator(".sd-file__drag-area")).toContainText("Можно загрузить несколько файлов");
+  await expect(page.locator(".sd-description").filter({ hasText: "Прикрепите утверждённый план." }))
+    .toHaveText("Прикрепите утверждённый план.");
   await expect(page.getByRole("button", { name: "Выбрать файлы", exact: true })).toBeVisible();
   const number = page.getByRole("spinbutton", { name: "Количество" });
   await number.fill("43");
