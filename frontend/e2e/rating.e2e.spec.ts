@@ -24,6 +24,8 @@ test("star rating keeps selected stars filled and announces the saved value", as
   await page.reload();
   await expect(feedback).toHaveText("Выбрано: 4 из 5");
   await page.setViewportSize({ width: 390, height: 844 });
+  // Wait for SurveyJS's ResizeObserver/rAF pass to apply mobile layout before clicking.
+  await expect(page.locator(".sd-root-modern")).toHaveClass(/sd-root-modern--mobile/);
   await stars.nth(1).click();
   await expect(feedback).toHaveText("Выбрано: 2 из 5");
   expect(pageErrors).toEqual([]);
