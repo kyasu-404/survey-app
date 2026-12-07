@@ -10,7 +10,122 @@ async function expectContained(dialog: Locator) {
   });
   expect(geometry).toEqual({ dialogOverflow: false, panelOverflow: false, inViewport: true });
 }
+
+async function expectFocusOutlineContained(field: Locator) {
+  await field.press("Tab");
+  await field.focus();
+  const { focusVisible, outlineWidth, outlineExtent, leftGap, rightGap } = await field.evaluate(el => {
+    const panel = el.closest<HTMLElement>(".dashboard-share-panel")!;
+    const clipLeft = panel.getBoundingClientRect().left + panel.clientLeft;
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    const outlineWidth = parseFloat(style.outlineWidth);
+    return {
+      focusVisible: el.matches(":focus-visible"),
+      outlineWidth,
+      outlineExtent: outlineWidth + parseFloat(style.outlineOffset),
+      leftGap: rect.left - clipLeft,
+      rightGap: clipLeft + panel.clientWidth - rect.right,
+    };
+  });
+  expect(focusVisible).toBe(true);
+  expect(outlineWidth).toBeGreaterThan(0);
+  expect(leftGap).toBeGreaterThanOrEqual(outlineExtent);
+  expect(rightGap).toBeGreaterThanOrEqual(outlineExtent);
+}
+
 const orgs = [1, 2, 3].map(n => ({ id: `40000000-0000-4000-8000-${String(n).padStart(12, "0")}`, name: `ГБОУ № ${n}`, email: `organization${n}@school.example.test`, organizationType: n === 3 ? "kindergarten" : "school", canSend: true }));
+
+for (const { viewport, personal } of [
+  { viewport: { width: 1440, height: 900 }, personal: true },
+  { viewport: { width: 320, height: 620 }, personal: false },
+]) {
+  test(`prepares and copies the current manual reminder at ${viewport.width}px`, async ({ page, context }) => {
+    await page.setViewportSize(viewport);
+    if (viewport.width === 320) await page.addInitScript(() => localStorage.setItem("survey-app:theme", "graphite"));
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const { form, formId, responses, pageErrors } = await openSurveyApp(page, {
+      responseCount: 1,
+      responseData: [{ org: orgs[0].id }],
+      elements: [{ type: "organization", name: "org", title: "Организация" }],
+    });
+    Object.assign(form, { organization_types: ["school", "kindergarten", "odo", "udod"], personal_links_enabled: personal });
+    const directory = [
+      ...orgs.map((org, index) => ({ id: org.id, alias: "ГБОУ", number: String(index + 1), organization_type: org.organizationType, email: org.email, is_archived: false })),
+      { id: "org-odo", alias: "ОДО", number: "5", organization_type: "odo", email: "", is_archived: false },
+      { id: "org-udod", alias: "ДДЮТ", number: null, organization_type: "udod", email: "invalid,alias@example.test", is_archived: false },
+      { id: "org-udod-2", alias: "ИМЦ", number: null, organization_type: "udod", email: "imc@example.test", is_archived: false },
+      { id: "org-archived", alias: "ГБОУ", number: "10", organization_type: "school", email: "archive@example.test", is_archived: true },
+    ];
+    await page.route("**/rest/v1/education_organizations?*", route => route.fulfill({ json: directory }));
+    const mailActions: unknown[] = [];
+    await page.route("**/functions/v1/mail-admin", route => {
+      mailActions.push(route.request().postDataJSON());
+      return route.fulfill({ status: 500, json: { error: "Unexpected mail request" } });
+    });
+
+    await page.goto(`/dashboard/forms/${formId}/responses`);
+    await page.getByRole("button", { name: "Отчёт", exact: true }).click();
+    const report = page.getByRole("dialog", { name: "Отчёт по ответам" });
+    await report.getByRole("tab", { name: "Учёт сдавших" }).click();
+    const prepare = report.getByRole("button", { name: "Подготовить сообщение" });
+
+    // A response and an updated address arrive while the report is still open.
+    await expect(report.getByRole("row", { name: /ГБОУ 3.*Не сдано/ })).toBeVisible();
+    responses.push({ ...responses[0], id: "30000000-0000-4000-8000-000000000002", data: { org: orgs[2].id } });
+    directory[1].email = "updated-school@example.test";
+    const toastLayer = page.locator(".toast-container");
+    await toastLayer.evaluate((layer: HTMLDivElement) => {
+      // Reproduce a toast layer already open when the native dialog is shown.
+      if (!layer.matches(":popover-open")) layer.showPopover();
+      layer.addEventListener("beforetoggle", (event: ToggleEvent) => {
+        if (event.newState === "open" && document.querySelector("dialog:modal")) {
+          layer.dataset.raisedAboveDialog = "true";
+        }
+      });
+    });
+    await prepare.click();
+
+    const dialog = page.getByRole("dialog", { name: "Подготовить сообщение" });
+    const message = dialog.getByRole("textbox", { name: "Сообщение для копирования" });
+    const addresses = dialog.getByRole("textbox", { name: "Адреса электронной почты" });
+    const formLink = new URL(`/form/${formId}`, page.url()).href;
+    const defaultMessage = `Уважаемые коллеги!\n\nПо форме «Проверка полного списка» до сих пор не отчитались:\n\nШколы: 2\nОДО: 5\nУДОД: ДДЮТ, ИМЦ\n\nОткрыть форму: ${formLink}`;
+    const emailList = "updated-school@example.test, imc@example.test";
+    await expect(message).toHaveValue(defaultMessage);
+    const linkWarning = dialog.getByRole("note").filter({ hasText: /включены персональные ссылки/i });
+    if (personal) await expect(linkWarning).toContainText("общая ссылка");
+    else await expect(linkWarning).toHaveCount(0);
+    await expect(addresses).toHaveValue(emailList);
+    await expect(addresses).toHaveAttribute("readonly");
+    await expect(dialog.getByText("Организаций без корректного email: 2.")).toBeVisible();
+    await expectContained(dialog);
+    await expectFocusOutlineContained(message);
+    await expectFocusOutlineContained(addresses);
+
+    const editedMessage = defaultMessage.replace("Уважаемые коллеги!", "Коллеги, просьба заполнить форму сегодня.");
+    const toasts = page.locator(".toast-container:popover-open .toast-success");
+    await message.fill(editedMessage);
+    await dialog.getByRole("button", { name: "Копировать сообщение" }).click();
+    await expect(toasts.getByText("Сообщение скопировано", { exact: true })).toBeVisible();
+    await expect(toastLayer).toHaveAttribute("data-raised-above-dialog", "true");
+    await expect(dialog.getByText("Сообщение скопировано", { exact: true })).toHaveCount(0);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(editedMessage);
+    await dialog.getByRole("button", { name: "Копировать адреса" }).click();
+    await expect(toasts.getByText("Адреса скопированы", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Адреса скопированы", { exact: true })).toHaveCount(0);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(emailList);
+    await expect(message).toHaveValue(editedMessage);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(prepare).toBeFocused();
+    await expect(report.getByRole("row", { name: /ГБОУ 3.*Сдано/ })).toBeVisible();
+    expect(mailActions).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+}
+
 for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
   test(`mail selection, editor, preview and delivery fit at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
@@ -72,7 +187,8 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
 
 for (const personal of [true, false]) {
   test(`submission tracking opens reminder editor with personal=${personal}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize(personal ? { width: 390, height: 844 } : { width: 700, height: 960 });
+    if (personal) await page.addInitScript(() => localStorage.setItem("survey-app:theme", "graphite"));
     const { formId, pageErrors } = await openSurveyApp(page, { responseCount: 1, responseData: [{ org: orgs[0].id }], elements: [{ type: "organization", name: "org", title: "Организация" }] });
     await page.route("**/rest/v1/education_organizations?*", route => route.fulfill({ json: orgs.map((org, index) => ({ id: org.id, alias: "ГБОУ", number: String(index + 1), organization_type: org.organizationType, email: org.email, is_archived: false })) }));
     let queued = false;
@@ -97,9 +213,13 @@ for (const personal of [true, false]) {
     await expect(dialog.getByText("Выбрано: 2 из 2")).toBeVisible();
     await expect(dialog.getByText(/В списке только организации, которые ещё не сдали форму/)).toBeVisible();
     await expect(dialog.getByRole("checkbox", { name: /ГБОУ № 1/ })).toHaveCount(0);
+    await expectFocusOutlineContained(dialog.getByRole("searchbox", { name: "Поиск организации или email" }));
     await dialog.getByRole("button", { name: "К тексту письма" }).click();
+    await expectFocusOutlineContained(dialog.getByRole("textbox", { name: "Тема письма" }));
+    await expectFocusOutlineContained(dialog.getByRole("textbox", { name: "Текст письма" }));
     await dialog.getByRole("button", { name: "Проверить письмо" }).click();
     await expect(dialog.getByRole("article")).toContainText(personal ? "#personal=token" : "https://forms.test/form/id");
+    await expectFocusOutlineContained(dialog.getByRole("combobox", { name: "Показать письмо для" }));
     await expectContained(dialog);
     expect(queued).toBe(false);
     await dialog.getByRole("button", { name: "Отправить письма (2)" }).click();

@@ -12,6 +12,7 @@ import type {
 } from "../../entities/response/lib/responseReport";
 import { MailDeliveryPanel } from "../../features/mail-composer/MailDeliveryPanel";
 import { useLegacyModalDialog } from "../../shared/ui/useLegacyModalDialog";
+import { PrepareReminderMessageModal } from "./PrepareReminderMessageModal";
 import { ReminderConfirmationModal } from "./ReminderConfirmationModal";
 
 const ANALYSIS_KIND_LABELS: Record<ResponseQuestionAnalysisKind, string> = {
@@ -75,28 +76,43 @@ function Group({ group }: { group: ResponseReportGroup }) {
 export function ResponseReportModal({
   report,
   formId,
+  formTitle,
+  personalLinksEnabled,
   organizationTypes,
   canSendReminders,
+  isRefreshingReport,
+  onRefreshReport,
   onClose,
 }: {
   report: ResponseReport;
   formId: string;
+  formTitle: string;
+  personalLinksEnabled: boolean;
   organizationTypes: OrganizationType[];
   canSendReminders: boolean;
+  isRefreshingReport: boolean;
+  onRefreshReport: () => Promise<boolean>;
   onClose: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<"statistics" | "coverage">("statistics");
-  const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
+  const [reminderDialog, setReminderDialog] = useState<"mail" | "message" | null>(null);
   const [isMailActivityOpen, setIsMailActivityOpen] = useState(false);
+  const isReminderDialogOpen = canSendReminders && reminderDialog !== null;
   const titleId = useId();
   const dialogRef = useLegacyModalDialog({
     onClose,
-    disabled: isConfirmationOpen,
+    disabled: isReminderDialogOpen,
   });
   const coverage = report.organizationCoverage;
 
+  async function prepareMessage() {
+    if (!isRefreshingReport && await onRefreshReport()) {
+      setReminderDialog((current) => current ?? "message");
+    }
+  }
+
   return (
-    <div className="modal-backdrop response-report-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !isConfirmationOpen && onClose()}>
+    <div className="modal-backdrop response-report-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !isReminderDialogOpen && onClose()}>
       <div
         ref={dialogRef}
         className="modal-card card response-report-modal"
@@ -105,7 +121,7 @@ export function ResponseReportModal({
         aria-labelledby={titleId}
         tabIndex={-1}
       >
-        <ModalHeading className="response-report-header" onClose={onClose} disabled={isConfirmationOpen} closeClassName="responses-export-button">
+        <ModalHeading className="response-report-header" onClose={onClose} disabled={isReminderDialogOpen} closeClassName="responses-export-button">
           <div>
             <p>Аналитика формы</p>
             <h2 id={titleId}>Отчёт по ответам</h2>
@@ -203,8 +219,16 @@ export function ResponseReportModal({
                     </button>
                     <button
                       type="button"
+                      className="app-button"
+                      onClick={() => void prepareMessage()}
+                      aria-disabled={isRefreshingReport}
+                    >
+                      {isRefreshingReport ? "Обновляем список…" : "Подготовить сообщение"}
+                    </button>
+                    <button
+                      type="button"
                       className="button-primary"
-                      onClick={() => setIsConfirmationOpen(true)}
+                      onClick={() => setReminderDialog("mail")}
                       disabled={coverage.missingOrganizations.length === 0}
                     >
                       Отправить напоминание
@@ -251,12 +275,21 @@ export function ResponseReportModal({
           </div>
         )}
       </div>
-      {isConfirmationOpen && canSendReminders && (
+      {canSendReminders && reminderDialog === "mail" && (
         <ReminderConfirmationModal
           formId={formId}
-          onCancel={() => setIsConfirmationOpen(false)}
+          onCancel={() => setReminderDialog(null)}
         />
-       )}
+      )}
+      {canSendReminders && reminderDialog === "message" && coverage && (
+        <PrepareReminderMessageModal
+          formId={formId}
+          formTitle={formTitle}
+          personalLinksEnabled={personalLinksEnabled}
+          organizations={coverage.missingOrganizations}
+          onClose={() => setReminderDialog(null)}
+        />
+      )}
     </div>
   );
 }

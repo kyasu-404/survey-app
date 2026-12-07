@@ -49,10 +49,18 @@ const missingOrganization = {
   email: "two@example.ru",
 };
 
+const messageProps = {
+  formTitle: "Название формы",
+  personalLinksEnabled: false,
+  isRefreshingReport: false,
+  onRefreshReport: async () => true,
+};
+
 describe("ResponseReportModal", () => {
   it("shows type-specific statistics and disables submission tracking without an organization field", () => {
     render(
       <ResponseReportModal
+        {...messageProps}
         report={baseReport}
         formId="form-1"
         organizationTypes={["school", "kindergarten"]}
@@ -72,6 +80,7 @@ describe("ResponseReportModal", () => {
   it("separates organization submission tracking into its own tab", async () => {
     render(
       <ResponseReportModal
+        {...messageProps}
         report={{
           ...baseReport,
           organizationCoverage: {
@@ -101,6 +110,7 @@ describe("ResponseReportModal", () => {
   it("opens the reminder composer from submission tracking", async () => {
     render(
       <ResponseReportModal
+        {...messageProps}
         report={{
           ...baseReport,
           organizationCoverage: {
@@ -125,10 +135,11 @@ describe("ResponseReportModal", () => {
 
 
 it("lets non-authors view coverage without offering mail actions", async () => {
-  render(<ResponseReportModal report={{...baseReport,organizationCoverage:{expectedCount:1,submittedCount:0,submittedOrganizations:[],missingOrganizations:[missingOrganization]}}} formId="form" organizationTypes={["school"]} canSendReminders={false} onClose={vi.fn()}/>);
+  render(<ResponseReportModal {...messageProps} report={{...baseReport,organizationCoverage:{expectedCount:1,submittedCount:0,submittedOrganizations:[],missingOrganizations:[missingOrganization]}}} formId="form" organizationTypes={["school"]} canSendReminders={false} onClose={vi.fn()}/>);
   await userEvent.click(screen.getByRole("tab", { name: "Учёт сдавших" }));
   expect(screen.getByRole("heading", { name: "Статус сдачи" })).toBeVisible();
   expect(screen.getByText(missingOrganization.email)).toBeVisible();
   expect(screen.queryByRole("button",{name:"Отправить напоминание"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Подготовить сообщение" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Статусы отправки" })).not.toBeInTheDocument();
 });

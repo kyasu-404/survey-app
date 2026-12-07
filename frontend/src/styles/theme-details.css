@@ -297,7 +297,8 @@
 dialog.dashboard-share-modal { overflow: hidden; }
 .dashboard-share-modal[open] { align-items: stretch; justify-content: flex-start; }
 .dashboard-share-modal > * { min-width: 0; max-width: 100%; }
-.dashboard-share-panel { min-width: 0; width: 100%; box-sizing: border-box; scrollbar-gutter: stable; padding: 0 4px 8px 0; }
+/* Leave room for focus outlines inside the scrollable panel. */
+.dashboard-share-panel { min-width: 0; width: 100%; box-sizing: border-box; scrollbar-gutter: stable; padding: 0 5px 8px; }
 .dashboard-share-panel[hidden] { display: none; }
 .dashboard-share-modal .section-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .dashboard-share-modal .section-tabs button { white-space: normal; }

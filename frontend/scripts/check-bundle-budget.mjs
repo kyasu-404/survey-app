@@ -15,10 +15,9 @@ const budgets = {
   image: { raw: 250_000 },
   font: { raw: 32_768 },
   textFont: { raw: 49_152 },
-  // Lazy routes, shared RPC/realtime clients and upload metadata total ~7.37 MB.
-  // Reserve ~1% for VITE_* values and build-environment variation; keep the
-  // startup, route-dependency and per-asset limits unchanged.
-  total: { raw: 7_450_000 },
+  // The full build, including the manual reminder dialog, totals ~7.45 MB.
+  // Allow for VITE_* values and build-environment variation.
+  total: { raw: 7_460_000 },
 };
 
 function formatBytes(bytes) {

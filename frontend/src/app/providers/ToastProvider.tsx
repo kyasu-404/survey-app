@@ -41,6 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(0);
   const actionFocus = useRef(new Map<number, ToastActionFocus>());
   const toastLayerRef = useRef<HTMLDivElement>(null);
+  const toastLayerDialogRef = useRef<Element | null>(null);
 
   const restoreActionFocus = useCallback((id: number) => {
     const focus = actionFocus.current.get(id);
@@ -127,8 +128,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const layer = toastLayerRef.current;
     if (typeof layer?.showPopover === "function") {
-      if (toasts.length && !layer.matches(":popover-open")) layer.showPopover();
-      else if (!toasts.length && layer.matches(":popover-open")) layer.hidePopover();
+      const hasToasts = toasts.length > 0;
+      const modal = hasToasts
+        ? document.activeElement?.closest("dialog:modal") ?? document.querySelector("dialog:modal")
+        : null;
+      // Reopen an existing popover above a dialog added later to the top layer.
+      if (layer.matches(":popover-open") && (!hasToasts || (modal && modal !== toastLayerDialogRef.current))) {
+        layer.hidePopover();
+      }
+      if (hasToasts && !layer.matches(":popover-open")) layer.showPopover();
+      toastLayerDialogRef.current = modal;
     }
     for (const [id, focus] of [...actionFocus.current].reverse()) {
       if (focus.button || document.activeElement !== focus.from) continue;

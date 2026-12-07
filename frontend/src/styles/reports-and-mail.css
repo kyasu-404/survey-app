@@ -313,6 +313,35 @@
   justify-content: flex-end;
 }
 
+.reminder-message-panel,
+.reminder-message-section {
+  display: grid;
+  gap: 16px;
+}
+
+.reminder-message-section {
+  min-width: 0;
+  gap: 10px;
+}
+
+.reminder-message-panel p,
+.reminder-message-section .dashboard-share-field {
+  margin: 0;
+}
+
+.reminder-message-section .dashboard-share-field textarea {
+  font: inherit;
+  line-height: 1.45;
+}
+
+.reminder-message-section label > span {
+  font-weight: 600;
+}
+
+.reminder-message-section > button {
+  justify-self: start;
+}
+
 .mail-delivery-panel {
   margin-top: 22px;
   padding: 18px;

@@ -7,6 +7,7 @@ import { automationEvents, formClosedDescription, type AutomationEvent, type Aut
 import { getFormOrganizations } from "../../entities/organization/api";
 import { getOrganizationDisplayName, ORGANIZATION_QUESTION_TYPE } from "../../entities/organization/model";
 import { formatDateTimeLocalValue } from "../../shared/lib/dateTime";
+import { isValidEmailAddress } from "../../shared/lib/email";
 import { getErrorMessage } from "../../shared/lib/error";
 import { useModalSurface } from "../../shared/ui/useModalSurface";
 import { RuleEmailPreview, RuleEmailTemplate } from "./RuleEmail";
@@ -19,11 +20,6 @@ const periods = { 1: "минуты", 60: "часы", 1440: "дни" };
 
 const earliestSchedule = "2000-01-01T00:00:00Z";
 const latestSchedule = "2200-01-01T00:00:00Z";
-const emailPattern = /^[\p{L}\p{N}.!#$%&'*+/=?^_{|}~-]+@[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?)+$/u;
-
-function validAddress(address: string) {
-  return Array.from(address).length <= 254 && emailPattern.test(address) && !/(^\.|\.\.|\.$)/.test(address.split("@")[0]);
-}
 
 const steps = ["Основное", "Событие", "Письмо", "Предпросмотр"];
 
@@ -204,7 +200,7 @@ export function RuleEditor({ userId, form, rule, onClose, onSaved }: Props) {
         invalid("recipients", `Укажите не более ${recipientLimit} адресов электронной почты.`);
         return;
       }
-      if (addresses.some(address => !validAddress(address))) {
+      if (addresses.some(address => !isValidEmailAddress(address))) {
         invalid("recipients", "Проверьте формат адресов. Пример: name@example.ru.");
         return;
       }

@@ -579,28 +579,32 @@ export default function FormResponsesPage() {
     }
   };
 
-  const handleOpenReport = async () => {
+  const loadResponseReport = async () => {
     if (!id || !formQuery.data || !responsesQuery.data || reportControllerRef.current) {
-      return;
+      return false;
     }
 
     const controller = new AbortController();
     reportControllerRef.current = controller;
     setIsGeneratingReport(true);
     try {
-      const reportResponses = await getAllResponsesByForm(id, { signal: controller.signal });
-      if (controller.signal.aborted) return;
-      const reportOrganizations = usesOrganizationDirectory
-        ? (organizationsQuery.data ?? await getOrganizations(undefined, controller.signal, true))
-          .filter((organization) => !organization.is_archived && formOrganizationTypes.includes(organization.organization_type))
-        : [];
-      if (controller.signal.aborted) return;
+      const [reportResponses, directory] = await Promise.all([
+        getAllResponsesByForm(id, { signal: controller.signal }),
+        usesOrganizationDirectory ? getOrganizations(formOrganizationTypes, controller.signal) : [],
+      ]);
+      if (controller.signal.aborted) return false;
+      const reportOrganizations = directory.filter((organization) =>
+        !organization.is_archived && formOrganizationTypes.includes(organization.organization_type),
+      );
       setResponseReport(createResponseReport(reportResponses, formQuery.data.schema, reportOrganizations));
+      return true;
     } catch (error) {
       if (!controller.signal.aborted && !isAbortError(error)) {
         showToast(getErrorMessage(error, "Не удалось сформировать отчёт"), "error");
       }
+      return false;
     } finally {
+      controller.abort();
       if (reportControllerRef.current === controller) {
         reportControllerRef.current = null;
         setIsGeneratingReport(false);
@@ -773,7 +777,7 @@ export default function FormResponsesPage() {
             <button
               type="button"
               className="responses-export-button responses-report-button"
-              onClick={() => void handleOpenReport()}
+              onClick={() => void loadResponseReport()}
               disabled={isLoading || isGeneratingReport}
             >
               <span>{isGeneratingReport ? "Формирование…" : "Отчёт"}</span>
@@ -965,13 +969,20 @@ export default function FormResponsesPage() {
           initialPageNo={getFirstAnsweredPageNo(formQuery.data.schema, preview.response.data)}
           onClose={closeResponsePreview} />
       )}</Presence>
-      <Presence kind="modal">{responseReport && (
+      <Presence kind="modal">{responseReport && form && (
         <ResponseReportModal
           report={responseReport}
           formId={id}
+          formTitle={form.title}
+          personalLinksEnabled={Boolean(form.personal_links_enabled)}
           organizationTypes={formOrganizationTypes}
           canSendReminders={Boolean(user && formQuery.data?.author_id === user.id)}
-          onClose={() => setResponseReport(null)}
+          isRefreshingReport={isGeneratingReport}
+          onRefreshReport={loadResponseReport}
+          onClose={() => {
+            reportControllerRef.current?.abort();
+            setResponseReport(null);
+          }}
         />
       )}</Presence>
     </div>
