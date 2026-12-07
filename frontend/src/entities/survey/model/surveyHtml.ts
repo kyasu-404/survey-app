@@ -22,6 +22,7 @@ export function sanitizeSurveyHtml(html: string): string {
     RETURN_DOM_FRAGMENT: true,
     FORCE_BODY: true,
   });
+  if (!fragment) return "";
   const sourceStyles = Array.from(fragment.querySelectorAll("style"), element => {
     const css = element.textContent ?? "";
     element.remove();
