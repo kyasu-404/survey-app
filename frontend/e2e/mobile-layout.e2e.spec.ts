@@ -234,7 +234,7 @@ test("mobile builder keeps panels bounded and custom tabs and save available", a
   await page.getByRole("dialog", { name: "Галерея фонов", exact: true }).getByRole("button", { name: "Закрыть", exact: true }).click();
   await page.getByRole("button", { name: "Действия", exact: true }).click();
   const saved = page.waitForRequest(request => request.url().endsWith("/functions/v1/form-admin") && request.postDataJSON().action === "update-schema");
-  await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
+  await page.getByLabel("Действия конструктора", { exact: true }).getByRole("button", { name: "Сохранить форму", exact: true }).click();
   await saved;
   await expect.poll(() => form.schema.pages[0].elements.length).toBe(2);
   await expect(page).toHaveURL(/dashboard/);

@@ -1,10 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { Model, type QuestionCustomModel, type QuestionDropdownModel } from "survey-core";
-import { QUESTION_TYPES, QUESTION_TYPE_DEFINITIONS, registerCustomSurveyQuestionTypes } from "./surveyQuestionTypes";
+import { Model, type QuestionCustomModel, type QuestionDropdownModel, type QuestionFileModel } from "survey-core";
+import { MAX_FILES_PER_QUESTION, QUESTION_TYPES, QUESTION_TYPE_DEFINITIONS, registerCustomSurveyQuestionTypes } from "./surveyQuestionTypes";
 import { sanitizeSurveySchema } from "./surveySchemaSecurity";
 import type { SurveySchema } from "../types";
 import { formatResponsesForTable } from "../../response/lib/responsesExport";
 import { createResponseReport } from "../../response/lib/responseReport";
+
+describe("file questions", () => {
+  it("caps maxFiles at 20 in runtime models and serializes only non-default values", () => {
+    registerCustomSurveyQuestionTypes();
+    const cases = [
+      [{}, MAX_FILES_PER_QUESTION, undefined],
+      [{ maxFiles: 1000 }, MAX_FILES_PER_QUESTION, undefined],
+      [{ maxFiles: 20 }, MAX_FILES_PER_QUESTION, undefined],
+      [{ maxFiles: 0 }, MAX_FILES_PER_QUESTION, undefined],
+      [{ maxFiles: 5 }, 5, 5],
+    ] as const;
+
+    for (const [properties, expectedValue, expectedSerialized] of cases) {
+      const survey = new Model({ elements: [{ type: "file", name: "attachment", allowMultiple: true, ...properties }] });
+      const question = survey.getQuestionByName("attachment") as QuestionFileModel;
+      expect(question.maxFiles).toBe(expectedValue);
+      const serialized = (survey.toJSON() as { pages: Array<{ elements: Array<{ maxFiles?: number }> }> }).pages[0].elements[0];
+      expect(serialized.maxFiles).toBe(expectedSerialized);
+      survey.dispose();
+    }
+  });
+});
 
 describe("organization questions", () => {
   it.each([

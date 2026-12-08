@@ -43,8 +43,8 @@ test("HTML gradient, glow, and scoped animation work in designer, preview, and p
   };
   await page.goto(`/builder/${formId}`);
   await verify(page.locator(".svc-tab-designer"));
-  await page.getByRole("textbox", { name: "Введите заголовок опроса", exact: true }).fill("Проверка оформления HTML");
-  await page.getByRole("textbox", { name: "Введите заголовок опроса", exact: true }).press("Tab");
+  await page.getByRole("textbox", { name: "Введите заголовок формы", exact: true }).fill("Проверка оформления HTML");
+  await page.getByRole("textbox", { name: "Введите заголовок формы", exact: true }).press("Tab");
   await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
   await expect(page).toHaveURL(/dashboard/);
   expect((form.schema.pages[0].elements[0] as unknown as { html: string }).html).toBe(html);

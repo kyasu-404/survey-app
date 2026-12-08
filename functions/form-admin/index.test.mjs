@@ -417,3 +417,16 @@ test("tracks scoped names inside distinct or nested dynamic panels, container ru
   const fileAfter = questionSchema({ type: "file", storeDataAsText: true });
   assert.ok(analyzeSchemaCompatibility(fileBefore, fileAfter).breakingChanges.length > 0);
 });
+
+test("treats legacy and default file maxFiles limits as equivalent while warning on actual limit changes", () => {
+  const legacyLimit = questionSchema({ type: "file", allowMultiple: true, maxFiles: 1000 });
+  const explicitDefault = questionSchema({ type: "file", allowMultiple: true, maxFiles: 20 });
+  const omittedDefault = questionSchema({ type: "file", allowMultiple: true });
+  const reducedLimit = questionSchema({ type: "file", allowMultiple: true, maxFiles: 5 });
+
+  assert.deepEqual(analyzeSchemaCompatibility(legacyLimit, omittedDefault).warnings, []);
+  assert.deepEqual(analyzeSchemaCompatibility(explicitDefault, omittedDefault).warnings, []);
+  assert.deepEqual(analyzeSchemaCompatibility(omittedDefault, explicitDefault).warnings, []);
+  assert.ok(analyzeSchemaCompatibility(legacyLimit, reducedLimit).warnings.some((message) => message.includes("ограничение числа файлов")));
+  assert.ok(analyzeSchemaCompatibility(reducedLimit, omittedDefault).warnings.some((message) => message.includes("ограничение числа файлов")));
+});

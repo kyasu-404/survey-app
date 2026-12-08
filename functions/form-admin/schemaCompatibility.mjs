@@ -97,6 +97,15 @@ const SAFE_QUESTION_PROPERTIES = [
 ];
 
 const MAX_SCHEMA_NODES = 5_000;
+const MAX_FILES_PER_QUESTION = 20;
+
+function normalizedMaxFiles(question) {
+  if (question.type !== "file") return question.maxFiles;
+  const numeric = Number(question.maxFiles);
+  return question.maxFiles !== null && question.maxFiles !== "" && Number.isFinite(numeric) && numeric >= 1
+    ? Math.min(Math.floor(numeric), MAX_FILES_PER_QUESTION)
+    : MAX_FILES_PER_QUESTION;
+}
 
 function isRecord(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -309,7 +318,9 @@ function compareFieldSettings(before, after, label, warnings, breakingChanges) {
   }
   if (!before.isRequired && after.isRequired) warnings.push(`Вопрос «${label}» стал обязательным`);
   for (const [key, description] of Object.entries(WARNING_PROPERTIES)) {
-    if (!valuesEqual(before[key], after[key])) warnings.push(`В «${label}» изменили ${description}`);
+    const previousValue = key === "maxFiles" ? normalizedMaxFiles(before) : before[key];
+    const nextValue = key === "maxFiles" ? normalizedMaxFiles(after) : after[key];
+    if (!valuesEqual(previousValue, nextValue)) warnings.push(`В «${label}» изменили ${description}`);
   }
 
   if (choiceValueProperty(before) !== choiceValueProperty(after)) {

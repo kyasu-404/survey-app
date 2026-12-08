@@ -74,6 +74,9 @@ vi.mock("survey-core", () => ({
       getCustomQuestionByName: componentCollectionGetByName,
     },
   },
+  Serializer: {
+    getProperty: vi.fn(),
+  },
   surveyLocalization: {
     defaultLocale: "en",
   },

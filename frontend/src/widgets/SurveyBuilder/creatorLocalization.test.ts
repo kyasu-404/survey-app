@@ -16,7 +16,9 @@ describe("Russian Creator localization", () => {
       p: { logoFit: "Масштабирование логотипа" },
       pe: {
         survey: { title: "Название формы" },
+        surveyTitlePlaceholder: "Введите заголовок формы",
         question: { state: "Сворачивание вопроса", titleLocation: "Расположение заголовка" },
+        tabs: { layout: { base: "Расположение", panel: "Расположение раздела", question: "Расположение" } },
       },
       pv: {
         acceptedCategories: { custom: "Пользовательский", image: "Изображения" },

@@ -143,16 +143,6 @@ export function registerCustomIcons() {
 
 export function configureCreatorQuestionTypes() {
   registerCustomSurveyQuestionTypes();
-  const fileCount = Serializer.getProperty("file", "maxFiles");
-  if (fileCount) {
-    const maxFiles = 20;
-    fileCount.defaultValue = maxFiles;
-    fileCount.setChoices(Array.from({ length: maxFiles }, (_, index) => index + 1));
-    fileCount.onSetValue = (question, value) => {
-      question.maxFiles = value >= 1 ? Math.min(Math.floor(value), maxFiles) : maxFiles;
-    };
-    fileCount.onSerializeValue = question => question.getPropertyValueWithoutDefault("maxFiles");
-  }
 
   [
     ["text", "inputType"],

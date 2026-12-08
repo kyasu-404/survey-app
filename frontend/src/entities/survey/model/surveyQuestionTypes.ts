@@ -1,7 +1,8 @@
-import { ComponentCollection, type Question, type QuestionCustomModel, type QuestionDropdownModel } from "survey-core";
+import { ComponentCollection, Serializer, type Question, type QuestionCustomModel, type QuestionDropdownModel } from "survey-core";
 import { DEFAULT_ORGANIZATION_QUESTION_TITLE } from "../../organization/model";
 
 const organizationPlaceholder = "Номер или название";
+export const MAX_FILES_PER_QUESTION = 20;
 
 export const QUESTION_TYPES = [
   "panel",
@@ -316,6 +317,19 @@ export const QUESTION_TYPE_DEFINITIONS: QuestionTypeDefinition[] = [
 ];
 
 export function registerCustomSurveyQuestionTypes() {
+  const fileCount = Serializer?.getProperty?.("file", "maxFiles");
+  if (fileCount) {
+    fileCount.defaultValue = MAX_FILES_PER_QUESTION;
+    fileCount.setChoices(Array.from({ length: MAX_FILES_PER_QUESTION }, (_, index) => index + 1));
+    fileCount.onSetValue = (question, value) => {
+      const numeric = Number(value);
+      question.maxFiles = value !== null && value !== "" && Number.isFinite(numeric) && numeric >= 1
+        ? Math.min(Math.floor(numeric), MAX_FILES_PER_QUESTION)
+        : MAX_FILES_PER_QUESTION;
+    };
+    fileCount.onSerializeValue = question => question.getPropertyValueWithoutDefault("maxFiles");
+  }
+
   QUESTION_TYPE_DEFINITIONS.filter((definition) => definition.questionJSON).forEach((definition) => {
     if (ComponentCollection.Instance.getCustomQuestionByName(definition.name)) {
       return;

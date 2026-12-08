@@ -15,9 +15,9 @@ const budgets = {
   image: { raw: 250_000 },
   font: { raw: 32_768 },
   textFont: { raw: 49_152 },
-  // The full build, including the manual reminder dialog, totals ~7.45 MB.
+  // The full build, including the manual reminder dialog and runtime file limits, totals ~7.46 MB.
   // Allow for VITE_* values and build-environment variation.
-  total: { raw: 7_460_000 },
+  total: { raw: 7_480_000 },
 };
 
 function formatBytes(bytes) {

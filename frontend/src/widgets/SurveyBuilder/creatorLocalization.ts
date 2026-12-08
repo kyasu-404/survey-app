@@ -38,6 +38,7 @@ export function configureCreatorLocalization() {
     pe: {
       ...pe,
       survey: { ...pe.survey, title: "Название формы", description: "Описание формы", readOnly: "Форма только для чтения" },
+      surveyTitlePlaceholder: "Введите заголовок формы",
       surveyDescriptionPlaceholder: "Кому нужно заполнить форму и что подготовить",
       questionsOnPageMode: "Размещение вопросов",
       maxFiles: "Лимит файлов в этом вопросе",
@@ -58,7 +59,7 @@ export function configureCreatorLocalization() {
         pages: "Страницы",
         mask: "Маска ввода",
         logo: "Логотип в заголовке формы",
-        layout: { ...pe.tabs?.layout, question: "Расположение" },
+        layout: { ...pe.tabs?.layout, base: "Расположение", panel: "Расположение раздела", question: "Расположение" },
       },
       theme: {
         ...pe.theme,
