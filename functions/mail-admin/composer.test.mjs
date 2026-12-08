@@ -37,6 +37,7 @@ test("prepare returns editable defaults and eligible recipients even when SMTP i
   const app = setup({ enabled: false });
   const { status, body } = await app.request({ action: "prepare-mail", kind: "invitation" });
   assert.equal(status, 200); assert.equal(body.smtpEnabled, false); assert.equal(body.recipients.length, 2);
+  assert.equal(body.recipients[0].number, organizations[0].number);
   assert.equal(body.recipients[0].token, undefined); assert.ok(body.template.bodyText.includes("{Ссылка}"));
   assert.deepEqual(app.calls.map(c => c.name), ["prepare_form_mail_recipients"]);
 });

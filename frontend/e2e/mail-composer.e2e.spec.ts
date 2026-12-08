@@ -51,6 +51,9 @@ for (const { viewport, personal } of [
     });
     Object.assign(form, { organization_types: ["school", "kindergarten", "odo", "udod"], personal_links_enabled: personal });
     const directory = [
+      { id: "garden-10", alias: "ДОУ", number: "10", organization_type: "kindergarten", email: "garden-z@example.test", is_archived: false },
+      { id: "garden-104", alias: "ДОУ", number: "104", organization_type: "kindergarten", email: "garden-a@example.test", is_archived: false },
+      { id: "garden-6", alias: "ГБДОУ", number: "6", organization_type: "kindergarten", email: "garden-y@example.test", is_archived: false },
       ...orgs.map((org, index) => ({ id: org.id, alias: "ГБОУ", number: String(index + 1), organization_type: org.organizationType, email: org.email, is_archived: false })),
       { id: "org-odo", alias: "ОДО", number: "5", organization_type: "odo", email: "", is_archived: false },
       { id: "org-udod", alias: "ДДЮТ", number: null, organization_type: "udod", email: "invalid,alias@example.test", is_archived: false },
@@ -73,7 +76,7 @@ for (const { viewport, personal } of [
     // A response and an updated address arrive while the report is still open.
     await expect(report.getByRole("row", { name: /ГБОУ 3.*Не сдано/ })).toBeVisible();
     responses.push({ ...responses[0], id: "30000000-0000-4000-8000-000000000002", data: { org: orgs[2].id } });
-    directory[1].email = "updated-school@example.test";
+    directory.find(org => org.id === orgs[1].id)!.email = "updated-school@example.test";
     const toastLayer = page.locator(".toast-container");
     await toastLayer.evaluate((layer: HTMLDivElement) => {
       // Reproduce a toast layer already open when the native dialog is shown.
@@ -90,8 +93,8 @@ for (const { viewport, personal } of [
     const message = dialog.getByRole("textbox", { name: "Сообщение для копирования" });
     const addresses = dialog.getByRole("textbox", { name: "Адреса электронной почты" });
     const formLink = new URL(`/form/${formId}`, page.url()).href;
-    const defaultMessage = `Уважаемые коллеги!\n\nПо форме «Проверка полного списка» до сих пор не отчитались:\n\nШколы: 2\nОДО: 5\nУДОД: ДДЮТ, ИМЦ\n\nОткрыть форму: ${formLink}`;
-    const emailList = "updated-school@example.test, imc@example.test";
+    const defaultMessage = `Уважаемые коллеги!\n\nПо форме «Проверка полного списка» до сих пор не отчитались:\n\nШколы: 2\nСады: 6, 10, 104\nОДО: 5\nУДОД: ДДЮТ, ИМЦ\n\nОткрыть форму: ${formLink}`;
+    const emailList = "updated-school@example.test, garden-y@example.test, garden-z@example.test, garden-a@example.test, imc@example.test";
     await expect(message).toHaveValue(defaultMessage);
     const linkWarning = dialog.getByRole("note").filter({ hasText: /включены персональные ссылки/i });
     if (personal) await expect(linkWarning).toContainText("общая ссылка");

@@ -1,8 +1,8 @@
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useToast } from "../../app/providers/ToastProvider";
 import { routes } from "../../app/routes";
-import { getOrganizationTypeLabel } from "../../entities/organization/model";
-import { ORGANIZATION_TYPES, type EducationOrganization } from "../../entities/organization/types";
+import { compareOrganizationNumbers, getOrganizationTypeLabel } from "../../entities/organization/model";
+import { ORGANIZATION_TYPES, type EducationOrganization, type OrganizationType } from "../../entities/organization/types";
 import { copyTextToClipboard } from "../../shared/lib/browser";
 import { isValidEmailAddress } from "../../shared/lib/email";
 import { Icon } from "../../shared/ui/Icon";
@@ -11,16 +11,21 @@ import { useModalSurface } from "../../shared/ui/useModalSurface";
 
 const organizationNameOrder = new Intl.Collator("ru", { numeric: true });
 
-function formatReminderMessage(formTitle: string, formLink: string, organizations: EducationOrganization[]) {
-  const groups = ORGANIZATION_TYPES.flatMap((type) => {
-    const names = organizations
-      .filter((organization) => organization.organization_type === type)
-      .map((organization) => type === "udod" ? organization.alias : organization.number?.trim() || organization.alias)
-      .sort(organizationNameOrder.compare);
-    return names.length ? [`${getOrganizationTypeLabel(type, type === "udod")}: ${names.join(", ")}`] : [];
-  });
+function groupOrganizations(organizations: EducationOrganization[]) {
+  return ORGANIZATION_TYPES.map(type => ({
+    type,
+    organizations: organizations.filter(organization => organization.organization_type === type)
+      .sort((left, right) => compareOrganizationNumbers(left.number, right.number)
+        || organizationNameOrder.compare(left.alias, right.alias)),
+  })).filter(group => group.organizations.length > 0);
+}
 
-  return `Уважаемые коллеги!\n\nПо форме «${formTitle}» до сих пор не отчитались:\n\n${groups.join("\n")}\n\nОткрыть форму: ${formLink}`;
+function formatReminderMessage(formTitle: string, formLink: string, groups: { type: OrganizationType; organizations: EducationOrganization[] }[]) {
+  const lines = groups.map(({ type, organizations }) => {
+    const names = organizations.map(organization => type === "udod" ? organization.alias : organization.number?.trim() || organization.alias);
+    return `${getOrganizationTypeLabel(type, type === "udod")}: ${names.join(", ")}`;
+  });
+  return `Уважаемые коллеги!\n\nПо форме «${formTitle}» до сих пор не отчитались:\n\n${lines.join("\n")}\n\nОткрыть форму: ${formLink}`;
 }
 
 export function PrepareReminderMessageModal({ formId, formTitle, personalLinksEnabled, organizations, onClose }: {
@@ -35,10 +40,12 @@ export function PrepareReminderMessageModal({ formId, formTitle, personalLinksEn
   const titleId = useId();
   const linkNoticeId = useId();
   const emailNoticeId = useId();
+  const groups = useMemo(() => groupOrganizations(organizations), [organizations]);
   const [message, setMessage] = useState(() =>
-    formatReminderMessage(formTitle, `${window.location.origin}${routes.survey(formId)}`, organizations),
+    formatReminderMessage(formTitle, `${window.location.origin}${routes.survey(formId)}`, groups),
   );
-  const validAddresses = organizations.map((organization) => organization.email?.trim() ?? "").filter(isValidEmailAddress);
+  const validAddresses = groups.flatMap(group => group.organizations.map(organization => organization.email?.trim() ?? ""))
+    .filter(isValidEmailAddress);
   const invalidAddressCount = organizations.length - validAddresses.length;
   const addresses = [...new Set(validAddresses)].join(", ");
 

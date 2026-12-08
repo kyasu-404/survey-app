@@ -1,5 +1,7 @@
-import { ComponentCollection } from "survey-core";
+import { ComponentCollection, type Question, type QuestionCustomModel, type QuestionDropdownModel } from "survey-core";
 import { DEFAULT_ORGANIZATION_QUESTION_TITLE } from "../../organization/model";
+
+const organizationPlaceholder = "Номер или название";
 
 export const QUESTION_TYPES = [
   "panel",
@@ -43,6 +45,7 @@ export type QuestionTypeDefinition = {
   category: "basic" | "advanced";
   questionJSON?: Record<string, unknown>;
   defaultQuestionTitle?: string;
+  onLoaded?: (question: Question) => void;
 };
 
 export const QUESTION_TYPE_DEFINITIONS: QuestionTypeDefinition[] = [
@@ -59,6 +62,7 @@ export const QUESTION_TYPE_DEFINITIONS: QuestionTypeDefinition[] = [
     title: "Название раздела",
     category: "basic",
     defaultQuestionTitle: "Название раздела",
+    onLoaded: question => { question.isRequired = false; },
     questionJSON: {
       type: "expression",
       expression: "",
@@ -103,10 +107,16 @@ export const QUESTION_TYPE_DEFINITIONS: QuestionTypeDefinition[] = [
     iconName: "icon-dropdown",
     title: DEFAULT_ORGANIZATION_QUESTION_TITLE,
     category: "basic",
+    onLoaded: question => {
+      const dropdown = (question as QuestionCustomModel).contentQuestion as QuestionDropdownModel;
+      if (!dropdown.placeholder || /^Начните вводить название(?:…|\.\.\.)$/u.test(dropdown.placeholder)) {
+        dropdown.placeholder = organizationPlaceholder;
+      }
+    },
     questionJSON: {
       type: "dropdown",
       title: DEFAULT_ORGANIZATION_QUESTION_TITLE,
-      placeholder: "Начните вводить название…",
+      placeholder: organizationPlaceholder,
       searchEnabled: true,
       choices: [],
       titleLocation: "top",
@@ -318,7 +328,7 @@ export function registerCustomSurveyQuestionTypes() {
       questionJSON: definition.questionJSON,
       defaultQuestionTitle: definition.defaultQuestionTitle,
       inheritBaseProps: definition.name !== "sectiontitle",
-      onLoaded: definition.name === "sectiontitle" ? question => { question.isRequired = false; } : undefined,
+      onLoaded: definition.onLoaded,
     });
   });
 }

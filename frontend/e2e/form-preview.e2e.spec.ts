@@ -8,6 +8,22 @@ async function isBlobAvailable(url: string | null) {
   catch { return false; }
 }
 
+test("uses the same organization placeholder in the builder and both previews for a saved form", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const organization = {
+    type: "organization", name: "org", title: "Организация", placeholder: "Начните вводить название…",
+  };
+  const { formId } = await openSurveyApp(page, { responseCount: 0, elements: [organization] });
+  await page.goto(`/builder/${formId}`);
+  await expect(page.locator('.svc-creator [data-name="org"]').getByPlaceholder("Номер или название", { exact: true })).toBeVisible();
+  await page.getByText("Превью", { exact: true }).click();
+  await expect(page.getByTestId("builder-preview-tab").getByRole("combobox", { name: "Организация" }))
+    .toHaveAttribute("placeholder", "Номер или название");
+  await page.goto("/dashboard/my");
+  await page.locator(".dashboard-form-card").first().click();
+  await expect(page.getByRole("combobox", { name: "Организация" })).toHaveAttribute("placeholder", "Номер или название");
+});
+
 test("preview keeps files local, allows required-file navigation and returns to the same filtered list position", async ({ page }, testInfo) => {
   const { pageErrors } = await openSurveyApp(page, { responseCount: 0, pages: [
     { name: "upload", elements: [{ type: "file", name: "attachment", title: "Обязательный файл", isRequired: true, needConfirmRemoveFile: false }] },

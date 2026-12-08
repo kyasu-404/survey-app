@@ -57,7 +57,7 @@ export type QueueMailResult = {
 
 export type FormMailKind = "invitation" | "reminder";
 export type MailTemplate = { subject: string; bodyText: string };
-export type MailRecipient = { id: string; name: string; email: string; organizationType: string; canSend: boolean };
+export type MailRecipient = { id: string; name: string; number?: string | null; email: string; organizationType: string; canSend: boolean };
 export type MailComposition = { personal: boolean; smtpEnabled: boolean; template: MailTemplate; recipients: MailRecipient[] };
 export type FormMailDraft = { organizationIds: string[]; template: MailTemplate; personal: boolean };
 export type MailPreview = { personal: boolean; recipientCount: number; message: {

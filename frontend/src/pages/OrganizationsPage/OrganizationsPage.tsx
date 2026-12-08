@@ -14,6 +14,7 @@ import {
   updateOrganization,
 } from "../../entities/organization/api";
 import {
+  compareOrganizationNumbers,
   getOrganizationTypeLabel,
   normalizeOrganizationInput,
   ORGANIZATION_TYPE_OPTIONS,
@@ -135,15 +136,6 @@ function OrganizationEditModal({
 }
 
 const ORGANIZATIONS_PER_PAGE = 100;
-const ORGANIZATION_NUMBER_COLLATOR = new Intl.Collator("ru", { numeric: true });
-
-function compareOrganizationNumbers(left: EducationOrganization, right: EducationOrganization) {
-  const leftNumber = left.number?.trim();
-  const rightNumber = right.number?.trim();
-  if (!leftNumber) return rightNumber ? 1 : 0;
-  if (!rightNumber) return -1;
-  return ORGANIZATION_NUMBER_COLLATOR.compare(leftNumber, rightNumber);
-}
 
 export default function OrganizationsPage() {
   const { profile } = useAuth();
@@ -170,7 +162,7 @@ export default function OrganizationsPage() {
     staleTime: 30_000,
   });
   const organizations = useMemo(
-    () => [...(organizationsQuery.data ?? [])].sort(compareOrganizationNumbers),
+    () => [...(organizationsQuery.data ?? [])].sort((left, right) => compareOrganizationNumbers(left.number, right.number)),
     [organizationsQuery.data],
   );
   const filteredOrganizations = useMemo(

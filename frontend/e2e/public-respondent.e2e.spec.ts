@@ -98,7 +98,8 @@ test("supports mobile completion, retry and editing an existing response", async
   await expect(page.getByRole("heading", { name: "Анкета для школ", level: 1 })).toBeVisible();
   await expect(page.getByText(/Приём ответов до/)).toBeVisible();
   await expect(page.getByText("Шаг 1 из 2")).toBeVisible();
-  await expect(page.getByText("Введите номер или название")).toBeVisible();
+  await expect(page.getByText("Введите номер или название", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Номер ОУ" })).toHaveAttribute("placeholder", "Номер или название");
   await page.getByRole("button", { name: "Далее" }).click();
   await expect(page.getByRole("combobox", { name: "Номер ОУ" })).toBeFocused();
   await expect(page.getByText("Выберите организацию из списка.")).toBeVisible();

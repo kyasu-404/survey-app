@@ -23,6 +23,15 @@ export const ORGANIZATION_TYPE_OPTIONS: Array<{
 ];
 
 const NESTED_QUESTION_KEYS = ["elements", "items", "rows", "columns", "panels", "templateElements"] as const;
+const organizationNumberOrder = new Intl.Collator("ru", { numeric: true });
+
+export function compareOrganizationNumbers(left: string | null | undefined, right: string | null | undefined) {
+  const leftNumber = left?.trim();
+  const rightNumber = right?.trim();
+  if (!leftNumber) return rightNumber ? 1 : 0;
+  if (!rightNumber) return -1;
+  return organizationNumberOrder.compare(leftNumber, rightNumber);
+}
 
 export function isOrganizationType(value: unknown): value is OrganizationType {
   return typeof value === "string" && ORGANIZATION_TYPES.includes(value as OrganizationType);

@@ -940,7 +940,7 @@ describe("SurveyBuilder", () => {
         name: "organization",
         questionJSON: expect.objectContaining({
           type: "dropdown",
-          placeholder: "Начните вводить название…",
+          placeholder: "Номер или название",
           choices: [],
         }),
         inheritBaseProps: true,

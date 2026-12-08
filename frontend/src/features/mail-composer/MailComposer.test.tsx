@@ -52,6 +52,29 @@ it("filters, selects only found organizations and keeps the draft when navigatin
   await user.click(screen.getByRole("button", { name: "К тексту письма" }));
   expect(screen.getByLabelText("Тема письма")).toHaveValue("Форма — дополнение");
 });
+it("orders kindergarten recipients by their directory numbers and previews the first one", async () => {
+  const kindergartens = [
+    { id: "garden104", name: "ДОУ № 104", number: "104", email: "first@test.ru" },
+    { id: "garden10", name: "ГБДОУ № 10", email: "last@test.ru" },
+    { id: "garden6", name: "Ясли № 6", number: "6", email: "middle@test.ru" },
+  ].map(org => ({ ...org, organizationType: "kindergarten", canSend: true }));
+  prepareFormMail.mockResolvedValue({ ...composition, recipients: [...recipients, ...kindergartens] });
+  const user = userEvent.setup();
+  mount("reminder");
+  await user.selectOptions(await screen.findByLabelText("Тип ОУ"), "kindergarten");
+  const choices = screen.getAllByRole("checkbox");
+  expect(choices).toHaveLength(3);
+  expect(choices[0]).toHaveAccessibleName(/Ясли № 6/);
+  expect(choices[1]).toHaveAccessibleName(/ГБДОУ № 10/);
+  expect(choices[2]).toHaveAccessibleName(/ДОУ № 104/);
+  await user.click(screen.getByRole("button", { name: "Снять выбор" }));
+  await user.click(screen.getByRole("button", { name: "Выбрать найденные" }));
+
+  await user.click(screen.getByRole("button", { name: "К тексту письма" }));
+  await user.click(screen.getByRole("button", { name: "Проверить письмо" }));
+  expect(await screen.findByLabelText("Показать письмо для")).toBeVisible();
+  expect(previewFormMail).toHaveBeenLastCalledWith("form", "reminder", expect.anything(), "garden6");
+});
 it("shows preview errors and never sends while preparation fails", async () => {
   previewFormMail.mockRejectedValue(new Error("Добавьте {Ссылка}")); mount();
   await userEvent.click(await screen.findByRole("button", { name: "К тексту письма" }));

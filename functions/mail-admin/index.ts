@@ -408,7 +408,7 @@ Deno.serve(async (req) => {
       const recipients = (audience?.recipients ?? []) as OrganizationRow[];
       if (preparing) return json(req, 200, {
         personal: audience.personal, smtpEnabled: Boolean(settings?.enabled), template: getDefaultMailTemplate(kind),
-        recipients: recipients.map(org => ({ id: org.id, name: getOrganizationMailName(org), email: org.email,
+        recipients: recipients.map(org => ({ id: org.id, name: getOrganizationMailName(org), number: org.number, email: org.email,
           organizationType: org.organization_type, canSend: emailPattern.test(org.email) && org.email.length <= 320 })),
       }, requestId);
       if (payload.personal !== undefined && payload.personal !== audience.personal) {

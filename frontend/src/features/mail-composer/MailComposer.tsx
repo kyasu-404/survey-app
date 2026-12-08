@@ -1,14 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { prepareFormMail, previewFormMail, queueFormInvitations, queueFormReminders } from "../../entities/mail/api";
-import type { FormMailDraft, FormMailKind, MailPreview, MailTemplate } from "../../entities/mail/types";
-import { getOrganizationTypeLabel } from "../../entities/organization/model";
+import type { FormMailDraft, FormMailKind, MailPreview, MailRecipient, MailTemplate } from "../../entities/mail/types";
+import { compareOrganizationNumbers, getOrganizationTypeLabel } from "../../entities/organization/model";
 import type { OrganizationType } from "../../entities/organization/types";
 import { getErrorMessage } from "../../shared/lib/error";
 import { MailDeliveryPanel } from "./MailDeliveryPanel";
 
 const steps = ["Получатели", "Письмо", "Проверка"];
 const variables = ["Организация", "Название формы", "Дедлайн", "Ссылка"];
+
+function getRecipientNumber(recipient: MailRecipient) {
+  if (recipient.number !== undefined || recipient.organizationType === "udod") return recipient.number;
+  // Older mail-admin deployments include the number in the display name.
+  const separator = " № ";
+  const position = recipient.name.lastIndexOf(separator);
+  return position < 0 ? undefined : recipient.name.slice(position + separator.length);
+}
 
 export function MailComposer({ formId, kind, onBusyChange }: {
   formId: string; kind: FormMailKind; onBusyChange?: (busy: boolean) => void;
@@ -34,7 +42,9 @@ export function MailComposer({ formId, kind, onBusyChange }: {
   const [result, setResult] = useState<{ batchId: string | null; queuedCount: number } | null>(null);
   const editor = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const data = query.data;
-  const recipients = data?.recipients ?? [];
+  const unsortedRecipients = data?.recipients;
+  const recipients = useMemo(() => [...(unsortedRecipients ?? [])]
+    .sort((left, right) => compareOrganizationNumbers(getRecipientNumber(left), getRecipientNumber(right))), [unsortedRecipients]);
   const selection = new Set(chosenIds ?? recipients.filter(org => org.canSend).map(org => org.id));
   const selected = recipients.filter(org => org.canSend && selection.has(org.id));
   const text = template ?? data?.template ?? { subject: "", bodyText: "" };
@@ -49,7 +59,7 @@ export function MailComposer({ formId, kind, onBusyChange }: {
     catch (cause) { setError(getErrorMessage(cause, "Не удалось подготовить рассылку")); }
     finally { busyRef.current = false; setBusy(false); onBusyChange?.(false); }
   };
-  const review = (organizationId?: string) => run(async () => {
+  const review = (organizationId = selected[0]?.id) => run(async () => {
     const next = await previewFormMail(formId, kind, draft, organizationId);
     setPreview(next); setStep(2);
   });
@@ -101,7 +111,7 @@ export function MailComposer({ formId, kind, onBusyChange }: {
               <label className="mail-field"><span>Поиск организации или email</span><input value={search} onChange={event => setSearch(event.target.value)} type="search" /></label>
               <label className="mail-field"><span>Тип ОУ</span><select value={type} onChange={event => setType(event.target.value)}>
                 <option value="">Все типы</option>
-                {[...new Set(recipients.map(org => org.organizationType))].map(value => <option key={value} value={value}>{getOrganizationTypeLabel(value as OrganizationType)}</option>)}
+                {[...new Set(data.recipients.map(org => org.organizationType))].map(value => <option key={value} value={value}>{getOrganizationTypeLabel(value as OrganizationType)}</option>)}
               </select></label>
             </div>
             <div className="mail-selection-actions">

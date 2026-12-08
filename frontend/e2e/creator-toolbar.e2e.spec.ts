@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openSurveyApp } from "./fixtures/surveyApp";
 
 async function expectReadableToolbar(page: Page, dark: boolean) {
@@ -38,7 +38,67 @@ async function expectReadableToolbar(page: Page, dark: boolean) {
   }
 }
 
+async function contrastOnBackground(container: Locator, selector: string, property: "color" | "fill") {
+  return container.evaluate((element, { selector, property }) => {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d")!;
+    const style = getComputedStyle(element.querySelector(selector)!);
+    const luminance = (color: Uint8ClampedArray) => color.slice(0, 3).reduce((sum, value, index) => {
+      const channel = value / 255;
+      const linear = channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+      return sum + linear * [.2126, .7152, .0722][index];
+    }, 0);
+    context.fillStyle = getComputedStyle(element).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    const background = luminance(context.getImageData(0, 0, 1, 1).data);
+    context.fillStyle = style[property];
+    context.globalAlpha = Number(style.opacity);
+    context.fillRect(0, 0, 1, 1);
+    const foreground = luminance(context.getImageData(0, 0, 1, 1).data);
+    return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
+  }, { selector, property });
+}
+
 for (const theme of ["sand", "graphite"]) {
+  test(`${theme}: toolbox arrows are readable and question dragging has visible feedback`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1680, height: 1000 });
+    await page.addInitScript(id => localStorage.setItem("survey-app:theme", id), theme);
+    const { formId, pageErrors } = await openSurveyApp(page, { responseCount: 0, elements: [
+      { type: "panel", name: "section", title: "Раздел", elements: [] },
+    ] });
+    await page.goto(`/builder/${formId}`);
+    const toolbox = page.locator(".svc-toolbox");
+    const check = expect.configure({ soft: true, timeout: 3_000 });
+    for (const category of ["Базовые", "Расширенные"]) {
+      const header = toolbox.locator(".svc-toolbox__category-header").filter({ hasText: category });
+      await header.hover();
+      await expect(header.locator(".svc-toolbox__category-header__controls")).toHaveCSS("opacity", "1");
+      await check.poll(() => contrastOnBackground(header, ".svc-toolbox__category-header__button use", "fill"))
+        .toBeGreaterThanOrEqual(3);
+      await page.screenshot({ path: testInfo.outputPath(`toolbox-${category}-${theme}.png`) });
+    }
+
+    const tool = toolbox.getByRole("button", { name: "Текст", exact: true });
+    const target = page.getByText("Перетащите элемент с панели инструментов", { exact: true });
+    await tool.hover();
+    const targetBox = (await target.boundingBox({ timeout: 5_000 }))!;
+    await page.mouse.down();
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 15 });
+    const shortcut = page.locator(".svc-dragged-element-shortcut");
+    await expect(shortcut).toContainText("Текст");
+    await page.screenshot({ path: testInfo.outputPath(`toolbox-drag-${theme}.png`) });
+    await expect(toolbox.locator(".svc-toolbox__tool--pressed").getByRole("button", { name: "Текст", exact: true })).toBeVisible();
+    await check(tool).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await check.poll(() => contrastOnBackground(tool, ".svc-toolbox__item-title", "color")).toBeGreaterThanOrEqual(4.5);
+    await check.poll(() => contrastOnBackground(tool, "svg use", "fill")).toBeGreaterThanOrEqual(3);
+    await check.poll(() => contrastOnBackground(shortcut, ".svc-dragged-element-shortcut__text", "color")).toBeGreaterThanOrEqual(4.5);
+    await check.poll(() => contrastOnBackground(shortcut, "svg use", "fill")).toBeGreaterThanOrEqual(3);
+    await page.mouse.up();
+    await expect(shortcut).toHaveCount(0);
+    await expect(target).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
+  });
+
   test(`${theme}: toolbar icons stay readable as undo/redo and theme actions change state`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1680, height: 1000 });
     await page.addInitScript(id => localStorage.setItem("survey-app:theme", id), theme);

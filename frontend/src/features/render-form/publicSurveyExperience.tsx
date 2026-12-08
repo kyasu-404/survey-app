@@ -54,13 +54,7 @@ function PublicSurveyStep({ survey, deadlineAt }: { survey: Model; deadlineAt: s
 export function preparePublicSurveyQuestion(question: Question, hasPersonalOrganization: boolean) {
   if (question.getType() === ORGANIZATION_QUESTION_TYPE && !hasPersonalOrganization) {
     const dropdown = (question as QuestionCustomModel).contentQuestion as QuestionDropdownModel;
-    dropdown.placeholder = "Номер или название";
     dropdown.dropdownListModel.selectCaption = "Открыть список организаций";
-    const hint = "Введите номер или название";
-    const description = question.description.trim();
-    if (!description.split("\n").includes(hint)) {
-      question.description = description ? description + "\n" + hint : hint;
-    }
   }
 }
 
