@@ -105,7 +105,7 @@ for (const theme of ["sand", "graphite"]) {
     expect(app.deletedBatchSizes).toEqual([2]);
     await page.goto("/builder");
     await page.locator(".svc-toolbox").getByRole("button", { name: "Текст", exact: true }).click();
-    await page.getByRole("button", { name: "Сохранить опрос", exact: true }).click();
+    await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
     await checkDialog(page.getByRole("dialog", { name: "Настройки формы", exact: true }));
     expect(app.pageErrors).toEqual([]);
   });
@@ -127,7 +127,7 @@ test("dark status, actions, response cells and inspector fields remain readable"
   expect(await contrast(cell)).toBeGreaterThanOrEqual(4.5);
   await page.goto(`/builder/${app.formId}`);
   await page.getByRole("button", { name: "Редактировать безопасно", exact: true }).click();
-  const field = page.getByRole("textbox", { name: "Название опроса", exact: true });
+  const field = page.getByRole("textbox", { name: "Название формы", exact: true });
   await expect(field).toBeVisible();
   expect(await contrast(field)).toBeGreaterThanOrEqual(4.5);
   expect(app.pageErrors).toEqual([]);

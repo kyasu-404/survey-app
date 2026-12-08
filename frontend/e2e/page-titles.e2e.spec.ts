@@ -33,7 +33,7 @@ test("page titles entered before the first question survive the first save and r
   await untitledEditor.press("Tab");
   await expect(untitledEditor).not.toBeFocused();
   await expect(untitledEditor).toBeEmpty();
-  await page.getByRole("button", { name: "Сохранить опрос", exact: true }).click();
+  await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
   await expect(page).toHaveURL(/dashboard/);
   expect(form.schema.pages.map(p => p.title ?? "")).toEqual([...titles, ""]);
   expect(form.schema.pages.map(p => p.elements.length)).toEqual([1, 1, 1, 1, 1]);
@@ -58,7 +58,7 @@ test("new Phone and Email questions save their default titles", async ({ page })
   await expect(questions).toHaveCount(2);
   await expect(questions.nth(0).getByRole("textbox", { name: "Телефон", exact: true })).toBeVisible();
   await expect(questions.nth(1).getByRole("textbox", { name: "Email", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Сохранить опрос", exact: true }).click();
+  await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
   await expect.poll(() => form.schema.pages[0].elements.map(({ type, title }) => ({ type, title }))).toEqual([
     { type: "phone", title: "Телефон" }, { type: "email", title: "Email" },
   ]);

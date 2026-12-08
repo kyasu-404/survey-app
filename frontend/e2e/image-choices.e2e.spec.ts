@@ -35,7 +35,7 @@ test("two uploaded image choices keep their files and values after saving, reope
       await expect.poll(() => images.nth(index).evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(1);
     }
   };
-  await page.getByRole("button", { name: "Сохранить опрос", exact: true }).click();
+  await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
   await expect(page).toHaveURL(/dashboard/);
   expect(form.schema.pages[0].elements[0].choices).toEqual(uploads.map((path, index) => ({ value: `Пункт ${index + 1}`, imageLink: `__APP_SURVEY_ASSET__/${path}` })));
   await page.goto(`/builder/${formId}`);

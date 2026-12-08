@@ -72,28 +72,6 @@
   color: #141414;
 }
 
-.builder-toolbar-action-button {
-  border-color: rgba(20, 20, 20, 0.1) !important;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(236, 232, 226, 0.96)) !important;
-  color: #121212 !important;
-  box-shadow: var(--shadow-sm) !important;
-}
-
-.builder-toolbar-action-button:hover {
-  border-color: rgba(20, 20, 20, 0.18) !important;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(229, 224, 218, 0.98)) !important;
-  box-shadow: 0 18px 34px rgba(20, 20, 20, 0.12) !important;
-}
-
-.builder-toolbar-action-button.builder-toolbar-action-button-secondary {
-  background: rgba(255, 255, 255, 0.72) !important;
-  color: #3f3b37 !important;
-}
-
-.builder-toolbar-icon-button {
-  color: #121212 !important;
-}
-
 .builder-creator-shell .svc-tabbed-menu .sv-dots.sv-action--hidden,
 .builder-creator-shell .svc-toolbar-wrapper .sv-action.sv-action--hidden {
   display: none !important;

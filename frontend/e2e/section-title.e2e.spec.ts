@@ -12,7 +12,7 @@ test("standalone section headings round-trip alongside panels without a required
   await page.getByRole("textbox", { name: "Название раздела", exact: true }).getByRole("textbox").fill(title);
   await toolbox.getByText("Текст", { exact: true }).click();
   await toolbox.getByText("Раздел", { exact: true }).click();
-  await page.getByRole("button", { name: "Сохранить опрос", exact: true }).click();
+  await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
   await expect.poll(() => form.schema.pages[0].elements.length).toBe(3);
   const elements = form.schema.pages[0].elements;
   const heading = elements.find(q => q.type === "sectiontitle")!;
@@ -65,7 +65,7 @@ test("section panels save nested questions and render their titles, with require
   await expect(page.getByText("Перетащите элемент с панели инструментов", { exact: true })).toHaveCount(0);
   await toolbox.getByText("Расширенные", { exact: true }).click();
   await toolbox.getByText("Выражение", { exact: true }).click();
-  await page.getByRole("button", { name: "Сохранить опрос", exact: true }).click();
+  await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
   await expect.poll(() => form.schema.pages[0].elements.find(element => element.type === "panel")
     ?.elements?.filter(element => element.type === "text").length).toBe(1);
   const elements = form.schema.pages[0].elements;

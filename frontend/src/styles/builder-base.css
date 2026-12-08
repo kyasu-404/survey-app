@@ -113,24 +113,11 @@
   min-width: 0;
 }
 
-.builder-creator-shell .svc-tabbed-menu {
-  border-bottom: 1px solid rgba(20, 20, 20, 0.12);
-}
-
 .builder-creator-shell .svc-tabbed-menu-item,
-.builder-creator-shell .svc-tabbed-menu-item__title,
 .builder-creator-shell .svc-toolbox__category-title,
 .builder-creator-shell .svc-toolbox__item-title {
   font-family: var(--app-font-family) !important;
   color: #171717 !important;
-}
-
-.builder-creator-shell .svc-tabbed-menu-item--selected {
-  color: #111111 !important;
-}
-
-.builder-creator-shell .svc-tabbed-menu-item--selected::after {
-  background: #111111 !important;
 }
 
 .builder-creator-shell .svc-toolbox {
@@ -237,13 +224,11 @@
 }
 
 .builder-toolbar-action-button {
-  border: 1px solid rgba(32, 33, 36, 0.2) !important;
+  border: 1px solid !important;
   border-radius: 12px !important;
   width: auto !important;
   min-width: 0 !important;
   padding: 6px 10px !important;
-  background: #ffffff !important;
-  color: #202124 !important;
   font-size: 0.84rem !important;
   font-weight: 700 !important;
   font-family: var(--app-font-family) !important;
@@ -251,25 +236,12 @@
   letter-spacing: 0.01em !important;
   text-transform: none !important;
   white-space: nowrap !important;
-  box-shadow: 0 8px 20px rgba(59, 130, 246, 0.14) !important;
 }
 
-.builder-toolbar-action-button *,
-.builder-toolbar-action-button span {
+.builder-toolbar-action-button * {
   font-family: var(--app-font-family) !important;
   letter-spacing: 0.01em !important;
   text-transform: none !important;
-}
-
-.builder-toolbar-action-button:hover {
-  border-color: rgba(37, 99, 235, 0.4) !important;
-  background: linear-gradient(135deg, #dbeafe, #bfdbfe) !important;
-  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.16) !important;
-}
-
-.builder-toolbar-action-button.builder-toolbar-action-button-secondary {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(239, 246, 255, 0.96)) !important;
-  color: #1e3a8a !important;
 }
 
 .builder-toolbar-icon-button {
@@ -283,9 +255,7 @@
 
 .builder-toolbar-icon-button:hover,
 .builder-toolbar-icon-button:focus-visible {
-  border-color: transparent !important;
   background: rgba(20, 20, 20, 0.06) !important;
-  box-shadow: none !important;
 }
 
 .theme-background-modal-backdrop {

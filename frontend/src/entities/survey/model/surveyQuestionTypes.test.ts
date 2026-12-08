@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { Model } from "survey-core";
+import { Model, type QuestionCustomModel, type QuestionDropdownModel } from "survey-core";
 import { QUESTION_TYPES, QUESTION_TYPE_DEFINITIONS, registerCustomSurveyQuestionTypes } from "./surveyQuestionTypes";
 import { sanitizeSurveySchema } from "./surveySchemaSecurity";
 import type { SurveySchema } from "../types";
 import { formatResponsesForTable } from "../../response/lib/responsesExport";
 import { createResponseReport } from "../../response/lib/responseReport";
+
+describe("organization questions", () => {
+  it.each([
+    ["missing", {}, "Номер или название"],
+    ["empty", { placeholder: "" }, "Номер или название"],
+    ["legacy with a typographic ellipsis", { placeholder: "Начните вводить название…" }, "Номер или название"],
+    ["legacy with three dots", { placeholder: "Начните вводить название..." }, "Номер или название"],
+    ["custom", { placeholder: "Выберите свою организацию" }, "Выберите свою организацию"],
+  ] as const)("loads the %s placeholder", (_case, properties, expected) => {
+    registerCustomSurveyQuestionTypes();
+    const survey = new Model({ elements: [{ type: "organization", name: "org", ...properties }] });
+    const question = survey.getQuestionByName("org") as QuestionCustomModel;
+    expect((question.contentQuestion as QuestionDropdownModel).placeholder).toBe(expected);
+    survey.dispose();
+  });
+});
 
 describe("section panels", () => {
   it("round-trips a standalone heading without an answer or required validation", () => {

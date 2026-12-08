@@ -1,16 +1,13 @@
 import "survey-creator-core/survey-creator-core.css";
 import "survey-core/survey-core.css";
-import { Serializer, surveyLocalization, SvgRegistry, type ITheme } from "survey-core";
-import "survey-core/i18n/russian";
+import { Serializer, SvgRegistry, type ITheme } from "survey-core";
 import SurveyTheme from "survey-core/themes";
 import {
-  editorLocalization,
   registerCreatorTheme,
   registerSurveyTheme,
   type ICreatorPlugin,
   type ICreatorTheme
 } from "survey-creator-core";
-import "survey-creator-core/i18n/russian";
 import { SurveyCreator } from "survey-creator-react";
 import { sanitizeSurveyHtml } from "../../entities/survey/model/surveyHtml";
 import dateTimeIcon from "../../img/constructor/Date-Time.svg?raw";
@@ -45,6 +42,7 @@ import type { SurveySchema } from "../../entities/survey/types";
 import { creatorThemes } from "../../shared/theme/themeRegistry";
 import { MOBILE_LAYOUT_QUERY } from "../../shared/ui/useMobileLayout";
 import { updateBuilderPreviewBridge } from "./builderPreviewBridge";
+import { configureCreatorLocalization } from "./creatorLocalization";
 import {
   BUILDER_PREVIEW_COMPONENT_NAME,
   BUILDER_PREVIEW_TAB_ID,
@@ -80,30 +78,6 @@ export function enableThemePageTitleFontEditor(creator: SurveyCreator) {
 
   if (pageTitleFontEditor) {
     pageTitleFontEditor.readOnly = false;
-  }
-}
-
-export function configureCreatorLocalization() {
-  surveyLocalization.defaultLocale = "ru";
-  editorLocalization.currentLocale = "ru";
-  const ruEditorStrings = editorLocalization.getLocaleStrings("ru");
-  if (ruEditorStrings?.ed) {
-    ruEditorStrings.ed.panelPlaceHolder = "Перетащите элемент с панели инструментов";
-    ruEditorStrings.ed.panelPlaceHolderMobile = "Перетащите элемент с панели инструментов";
-    ruEditorStrings.ed.pagePlaceHolder =
-      "\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 \u043f\u0443\u0441\u0442\u0430. \u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u044d\u043b\u0435\u043c\u0435\u043d\u0442 \u0441 \u043f\u0430\u043d\u0435\u043b\u0438 \u0438\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442\u043e\u0432 \u0438\u043b\u0438 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u043d\u0430 \u043d\u0435\u0433\u043e";
-    ruEditorStrings.ed.pagePlaceHolderMobile =
-      "\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 \u043f\u0443\u0441\u0442\u0430. \u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u044d\u043b\u0435\u043c\u0435\u043d\u0442 \u0441 \u043f\u0430\u043d\u0435\u043b\u0438 \u0438\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442\u043e\u0432 \u0438\u043b\u0438 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u043d\u0430 \u043d\u0435\u0433\u043e";
-  }
-  if (ruEditorStrings?.pe) {
-    ruEditorStrings.pe.surveyDescriptionPlaceholder = "Кому нужно заполнить форму и что подготовить";
-  }
-  if (ruEditorStrings?.qt) ruEditorStrings.qt.panel = "Раздел";
-  if (ruEditorStrings?.tabs) {
-    ruEditorStrings.tabs.designer = "\u041a\u043e\u043d\u0441\u0442\u0440\u0443\u043a\u0442\u043e\u0440";
-    ruEditorStrings.tabs.preview = "\u041f\u0440\u0435\u0432\u044c\u044e";
-    ruEditorStrings.tabs.logic = "\u041b\u043e\u0433\u0438\u043a\u0430 \u0444\u043e\u0440\u043c\u044b";
-    ruEditorStrings.tabs.theme = "\u0422\u0435\u043c\u044b";
   }
 }
 
@@ -169,6 +143,17 @@ export function registerCustomIcons() {
 
 export function configureCreatorQuestionTypes() {
   registerCustomSurveyQuestionTypes();
+  const fileCount = Serializer.getProperty("file", "maxFiles");
+  if (fileCount) {
+    const maxFiles = 20;
+    fileCount.defaultValue = maxFiles;
+    fileCount.setChoices(Array.from({ length: maxFiles }, (_, index) => index + 1));
+    fileCount.onSetValue = (question, value) => {
+      question.maxFiles = value >= 1 ? Math.min(Math.floor(value), maxFiles) : maxFiles;
+    };
+    fileCount.onSerializeValue = question => question.getPropertyValueWithoutDefault("maxFiles");
+  }
+
   [
     ["text", "inputType"],
     ["survey", "showQuestionNumbers"],

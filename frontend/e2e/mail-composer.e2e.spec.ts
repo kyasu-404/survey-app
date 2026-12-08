@@ -56,8 +56,9 @@ for (const { viewport, personal } of [
       { id: "garden-6", alias: "ГБДОУ", number: "6", organization_type: "kindergarten", email: "garden-y@example.test", is_archived: false },
       ...orgs.map((org, index) => ({ id: org.id, alias: "ГБОУ", number: String(index + 1), organization_type: org.organizationType, email: org.email, is_archived: false })),
       { id: "org-odo", alias: "ОДО", number: "5", organization_type: "odo", email: "", is_archived: false },
-      { id: "org-udod", alias: "ДДЮТ", number: null, organization_type: "udod", email: "invalid,alias@example.test", is_archived: false },
-      { id: "org-udod-2", alias: "ИМЦ", number: null, organization_type: "udod", email: "imc@example.test", is_archived: false },
+      { id: "org-udod", alias: "ДДЮТ", number: "104", organization_type: "udod", email: "ddut@example.test", is_archived: false },
+      { id: "org-udod-2", alias: "ИМЦ", number: "1", organization_type: "udod", email: "imc@example.test", is_archived: false },
+      { id: "org-udod-3", alias: "ЦДЮТ", number: null, organization_type: "udod", email: "invalid,alias@example.test", is_archived: false },
       { id: "org-archived", alias: "ГБОУ", number: "10", organization_type: "school", email: "archive@example.test", is_archived: true },
     ];
     await page.route("**/rest/v1/education_organizations?*", route => route.fulfill({ json: directory }));
@@ -92,9 +93,11 @@ for (const { viewport, personal } of [
     const dialog = page.getByRole("dialog", { name: "Подготовить сообщение" });
     const message = dialog.getByRole("textbox", { name: "Сообщение для копирования" });
     const addresses = dialog.getByRole("textbox", { name: "Адреса электронной почты" });
+    await expect(message).toHaveJSProperty("rows", 9);
+    await expect(addresses).toHaveJSProperty("rows", 4);
     const formLink = new URL(`/form/${formId}`, page.url()).href;
-    const defaultMessage = `Уважаемые коллеги!\n\nПо форме «Проверка полного списка» до сих пор не отчитались:\n\nШколы: 2\nСады: 6, 10, 104\nОДО: 5\nУДОД: ДДЮТ, ИМЦ\n\nОткрыть форму: ${formLink}`;
-    const emailList = "updated-school@example.test, garden-y@example.test, garden-z@example.test, garden-a@example.test, imc@example.test";
+    const defaultMessage = `Уважаемые коллеги!\n\nПо форме «Проверка полного списка» до сих пор не отчитались:\n\nШколы: 2\nСады: 6, 10, 104\nОДО: 5\nУДОД: ДДЮТ, ИМЦ, ЦДЮТ\n\nОткрыть форму: ${formLink}`;
+    const emailList = "updated-school@example.test, garden-y@example.test, garden-z@example.test, garden-a@example.test, ddut@example.test, imc@example.test";
     await expect(message).toHaveValue(defaultMessage);
     const linkWarning = dialog.getByRole("note").filter({ hasText: /включены персональные ссылки/i });
     if (personal) await expect(linkWarning).toContainText("общая ссылка");

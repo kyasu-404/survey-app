@@ -52,7 +52,7 @@ const {
   saveSurveySchema: vi.fn(),
   serializerGetProperty: vi.fn(),
   serializerInputTypeProp: { visible: true },
-  serializerProperties: {} as Record<string, { visible: boolean }>,
+  serializerProperties: {} as Record<string, { visible: boolean; setChoices: ReturnType<typeof vi.fn> }>,
   setFormDeadline: vi.fn(),
   setFormResponseLimit: vi.fn(),
   showToast: vi.fn(),
@@ -352,7 +352,7 @@ describe("SurveyBuilder", () => {
     serializerGetProperty.mockImplementation((type: string, name: string) => {
       const key = `${type}:${name}`;
       if (!serializerProperties[key]) {
-        serializerProperties[key] = { visible: true };
+        serializerProperties[key] = { visible: true, setChoices: vi.fn() };
       }
 
       return name === "inputType" ? serializerInputTypeProp : serializerProperties[key];

@@ -41,23 +41,102 @@ async function expectReadableToolbar(page: Page, dark: boolean) {
 async function contrastOnBackground(container: Locator, selector: string, property: "color" | "fill") {
   return container.evaluate((element, { selector, property }) => {
     const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
     const context = canvas.getContext("2d")!;
-    const style = getComputedStyle(element.querySelector(selector)!);
+    const target = element.querySelector(selector);
+    if (!target) throw new Error(`Missing contrast target: ${selector}`);
+    const styles: CSSStyleDeclaration[] = [];
+    for (let ancestor: Element | null = target; ancestor; ancestor = ancestor.parentElement) {
+      styles.push(getComputedStyle(ancestor));
+    }
+
     const luminance = (color: Uint8ClampedArray) => color.slice(0, 3).reduce((sum, value, index) => {
       const channel = value / 255;
       const linear = channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
       return sum + linear * [.2126, .7152, .0722][index];
     }, 0);
-    context.fillStyle = getComputedStyle(element).backgroundColor;
-    context.fillRect(0, 0, 1, 1);
-    const background = luminance(context.getImageData(0, 0, 1, 1).data);
-    context.fillStyle = style[property];
-    context.globalAlpha = Number(style.opacity);
-    context.fillRect(0, 0, 1, 1);
-    const foreground = luminance(context.getImageData(0, 0, 1, 1).data);
+    // Apply each ancestor's opacity to its background and descendants as one layer.
+    const renderLuminance = (foreground?: string) => {
+      context.save();
+      context.clearRect(0, 0, 1, 1);
+      if (foreground) {
+        context.fillStyle = foreground;
+        context.fillRect(0, 0, 1, 1);
+      }
+      for (const style of styles) {
+        context.globalCompositeOperation = "destination-over";
+        context.fillStyle = style.backgroundColor;
+        context.fillRect(0, 0, 1, 1);
+        if (style.opacity !== "1") {
+          context.globalCompositeOperation = "destination-in";
+          context.fillStyle = `rgb(0 0 0 / ${style.opacity})`;
+          context.fillRect(0, 0, 1, 1);
+        }
+      }
+      context.globalCompositeOperation = "destination-over";
+      context.fillStyle = "Canvas";
+      context.fillRect(0, 0, 1, 1);
+      context.restore();
+      return luminance(context.getImageData(0, 0, 1, 1).data);
+    };
+    const background = renderLuminance();
+    const foreground = renderLuminance(styles[0][property]);
     return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
   }, { selector, property });
 }
+
+test("contrast includes a translucent background and ancestor opacity", async ({ page }) => {
+  await page.setContent(`
+    <body style="background-color: white">
+      <div id="container" style="background-color: rgb(0 0 0 / 20%)">
+        <div style="opacity: 0.5"><span style="color: black">Text</span></div>
+      </div>
+    </body>
+  `);
+  expect(await contrastOnBackground(page.locator("#container"), "span", "color")).toBeCloseTo(3.58, 1);
+});
+
+test("theme controls display the corrected Russian labels", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { formId } = await openSurveyApp(page, { responseCount: 0 });
+  await page.goto(`/builder/${formId}`);
+  await page.getByRole("tab", { name: "Темы", exact: true }).click();
+  const grid = page.locator(".svc-side-bar__container");
+  const header = grid.getByRole("button", { name: "Заголовок", exact: true });
+  if (await header.getAttribute("aria-expanded") !== "true") await header.click();
+
+  const view = grid.locator('[data-name="headerView"]');
+  await expect(view.getByText("Базовый", { exact: true })).toBeVisible();
+  const titleFont = grid.locator('[data-name="surveyTitle"]');
+  await expect(titleFont.getByText("Шрифт", { exact: true })).toBeVisible();
+  await expect(titleFont.getByText("Полужирный", { exact: true })).toBeVisible();
+  for (const selector of ['[data-name="family"] .spg-dropdown', '[data-name="size"] .spg-input-container']) {
+    const control = titleFont.locator(selector);
+    await expect(control).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(control).toHaveCSS("box-shadow", "none");
+  }
+
+  await view.getByText("Расширенный", { exact: true }).click();
+  await expect(grid.locator('[data-name="backgroundColorSwitch"]').getByText("Пользовательский", { exact: true })).toBeVisible();
+  await expect(grid.locator('[data-name="logoPositionX"]').getByText("Справа", { exact: true })).toBeVisible();
+});
+
+test("builder tabs have room for the focus outline and the toolbar has no bottom shadow", async ({ page }) => {
+  await page.setViewportSize({ width: 1760, height: 1000 });
+  const { formId } = await openSurveyApp(page, { responseCount: 0 });
+  await page.goto(`/builder/${formId}`);
+  const toolbar = page.locator(".svc-top-bar");
+  for (const name of ["Конструктор", "Превью", "Логика формы", "Темы"]) {
+    const tab = toolbar.getByRole("tab", { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(toolbar).toHaveCSS("box-shadow", "none");
+    await expect(toolbar.getByRole("tab", { name: "Конструктор", exact: true })).toBeVisible();
+  }
+  const firstTab = toolbar.getByRole("tab", { name: "Конструктор", exact: true });
+  const leftGap = await firstTab.evaluate(tab => tab.getBoundingClientRect().left - tab.closest(".svc-top-bar")!.getBoundingClientRect().left);
+  expect(leftGap).toBeGreaterThanOrEqual(8);
+});
 
 for (const theme of ["sand", "graphite"]) {
   test(`${theme}: toolbox arrows are readable and question dragging has visible feedback`, async ({ page }, testInfo) => {
@@ -115,11 +194,11 @@ for (const theme of ["sand", "graphite"]) {
     const grid = page.locator(".svc-side-bar__container");
     const general = grid.getByRole("button", { name: "Общие", exact: true });
     if (await general.getAttribute("aria-expanded") !== "true") await general.click();
-    const title = grid.getByRole("textbox", { name: "Название опроса", exact: true });
+    const title = grid.getByRole("textbox", { name: "Название формы", exact: true });
     await title.fill("Проверка видимости действий");
     await title.press("Tab");
     await expect(undo).toBeEnabled();
-    await expect(toolbar.getByRole("button", { name: "Сохранить опрос", exact: true })).toBeEnabled();
+    await expect(toolbar.getByRole("button", { name: "Сохранить форму", exact: true })).toBeEnabled();
     await expectReadableToolbar(page, theme === "graphite");
     await undo.hover();
     await expectReadableToolbar(page, theme === "graphite");
@@ -138,15 +217,15 @@ for (const theme of ["sand", "graphite"]) {
     await expectReadableToolbar(page, theme === "graphite");
     const settings = toolbar.getByRole("button", { name: "Настройки темы", exact: true });
     if (theme === "graphite") await expect(settings).toHaveCSS("opacity", "1");
-    await grid.getByText("Темный", { exact: true }).click();
-    await expect(grid.getByRole("radio", { name: "Темный", exact: true })).toBeChecked();
+    await grid.getByText("Тёмная", { exact: true }).click();
+    await expect(grid.getByRole("radio", { name: "Тёмная", exact: true })).toBeChecked();
     await expect(undo).toBeEnabled();
     await undo.click();
-    await expect(grid.getByRole("radio", { name: "Свет", exact: true })).toBeChecked();
+    await expect(grid.getByRole("radio", { name: "Светлая", exact: true })).toBeChecked();
     await expect(redo).toBeEnabled();
     await expectReadableToolbar(page, theme === "graphite");
     await redo.click();
-    await expect(grid.getByRole("radio", { name: "Темный", exact: true })).toBeChecked();
+    await expect(grid.getByRole("radio", { name: "Тёмная", exact: true })).toBeChecked();
     await page.mouse.move(5, 5);
     await page.screenshot({ path: testInfo.outputPath(`toolbar-theme-${theme}.png`) });
     // The toolbar action opens settings; the native header owns closing them.

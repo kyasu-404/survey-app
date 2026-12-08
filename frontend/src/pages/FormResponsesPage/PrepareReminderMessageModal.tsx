@@ -15,8 +15,10 @@ function groupOrganizations(organizations: EducationOrganization[]) {
   return ORGANIZATION_TYPES.map(type => ({
     type,
     organizations: organizations.filter(organization => organization.organization_type === type)
-      .sort((left, right) => compareOrganizationNumbers(left.number, right.number)
-        || organizationNameOrder.compare(left.alias, right.alias)),
+      .sort((left, right) => {
+        const byNumber = type === "udod" ? 0 : compareOrganizationNumbers(left.number, right.number);
+        return byNumber || organizationNameOrder.compare(left.alias, right.alias);
+      }),
   })).filter(group => group.organizations.length > 0);
 }
 
@@ -44,9 +46,9 @@ export function PrepareReminderMessageModal({ formId, formTitle, personalLinksEn
   const [message, setMessage] = useState(() =>
     formatReminderMessage(formTitle, `${window.location.origin}${routes.survey(formId)}`, groups),
   );
-  const validAddresses = groups.flatMap(group => group.organizations.map(organization => organization.email?.trim() ?? ""))
-    .filter(isValidEmailAddress);
-  const invalidAddressCount = organizations.length - validAddresses.length;
+  const allAddresses = groups.flatMap(group => group.organizations.map(organization => organization.email?.trim() ?? ""));
+  const validAddresses = allAddresses.filter(isValidEmailAddress);
+  const invalidAddressCount = allAddresses.length - validAddresses.length;
   const addresses = [...new Set(validAddresses)].join(", ");
 
   async function copy(value: string, success: string) {
@@ -65,7 +67,7 @@ export function PrepareReminderMessageModal({ formId, formTitle, personalLinksEn
         <h2 className="dashboard-qr-modal-title" id={titleId}>Подготовить сообщение</h2>
       </ModalHeading>
       <div className="dashboard-share-panel reminder-message-panel">
-        {organizations.length === 0 ? (
+        {groups.length === 0 ? (
           <p>Нет организаций, которым нужно напоминание.</p>
         ) : (
           <>
@@ -78,7 +80,7 @@ export function PrepareReminderMessageModal({ formId, formTitle, personalLinksEn
             <section className="reminder-message-section">
               <label className="dashboard-share-field">
                 <span>Сообщение для копирования</span>
-                <textarea rows={7} value={message} aria-describedby={personalLinksEnabled ? linkNoticeId : undefined} onChange={(event) => setMessage(event.target.value)} />
+                <textarea rows={9} value={message} aria-describedby={personalLinksEnabled ? linkNoticeId : undefined} onChange={(event) => setMessage(event.target.value)} />
               </label>
               <button type="button" className="button-primary" disabled={!message.trim()} onClick={() => void copy(message, "Сообщение скопировано")}>
                 Копировать сообщение
@@ -87,7 +89,7 @@ export function PrepareReminderMessageModal({ formId, formTitle, personalLinksEn
             <section className="reminder-message-section">
               <label className="dashboard-share-field">
                 <span>Адреса электронной почты</span>
-                <textarea rows={2} value={addresses} readOnly placeholder="Нет корректных адресов" aria-describedby={invalidAddressCount > 0 ? emailNoticeId : undefined} />
+                <textarea rows={4} value={addresses} readOnly placeholder="Нет корректных адресов" aria-describedby={invalidAddressCount > 0 ? emailNoticeId : undefined} />
               </label>
               {invalidAddressCount > 0 && (
                 <p className="dashboard-share-notice" id={emailNoticeId}>Организаций без корректного email: {invalidAddressCount}.</p>

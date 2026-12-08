@@ -39,12 +39,10 @@
 }
 
 .builder-creator-shell .svc-tabbed-menu {
-  border-color: var(--creator-border-strong);
   background: var(--creator-toolbar) !important;
 }
 
 .builder-creator-shell .svc-tabbed-menu-item,
-.builder-creator-shell .svc-tabbed-menu-item__title,
 .builder-creator-shell .svc-toolbox__category-title {
   color: var(--creator-text) !important;
 }
@@ -64,10 +62,6 @@
 .builder-creator-shell .svc-panel__add-new-question .svc-add-new-item-button__text,
 .builder-creator-shell .svc-panel__add-new-question-wrapper .svc-element__add-new-question .svc-add-new-item-button__text {
   color: var(--creator-accent) !important;
-}
-
-.builder-creator-shell .svc-tabbed-menu-item--selected::after {
-  background: var(--creator-accent) !important;
 }
 
 .builder-creator-shell .svc-toolbox,
@@ -258,7 +252,6 @@
 .builder-creator-shell .svc-tabbed-menu-item:not(.svc-tabbed-menu-item--selected):focus {
   color: var(--creator-text) !important;
   background: var(--creator-hover) !important;
-  box-shadow: inset 0 -1px 0 var(--creator-border-strong) !important;
 }
 
 .builder-creator-shell .svc-string-editor__border.svc-string-editor__border--focus,
@@ -286,15 +279,9 @@
   text-decoration: none;
 }
 
-:root[data-theme] .builder-creator-shell .svc-tabbed-menu { border-block-end-width: 0; }
-
-/* Account for the matching lower border of the Property Grid header. */
-:root[data-theme] .builder-creator-shell .svc-top-bar {
-  border-block-end: 1px solid transparent;
-}
-
 :root[data-theme] .builder-creator-shell .svc-top-bar .svc-tabbed-menu {
   block-size: 100%;
+  padding-inline-start: 8px;
 }
 
 :root[data-theme] .builder-creator-shell .svc-tabbed-menu-item:not(.svc-tabbed-menu-item--selected):hover {

@@ -23,6 +23,30 @@ async function expand(grid: Locator, name: string) {
   await expect(grid.locator(".spg-panel__content--enter, .spg-panel__content--leave")).toHaveCount(0);
 }
 
+test("file questions offer limits from one to twenty and save the selected value", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const attachment = { type: "file", name: "attachment", title: "Вложение", allowMultiple: true, maxFiles: 1000 };
+  const app = await openSurveyApp(page, { responseCount: 0, elements: [attachment] });
+  await page.goto(`/builder/${app.formId}`);
+  await page.locator(".svc-question__content").first().click();
+
+  const grid = page.locator(".svc-side-bar__container");
+  await expand(grid, "Общие");
+  const limit = grid.locator('[data-name="maxFiles"]');
+  await expect(limit.getByText("Лимит файлов в этом вопросе", { exact: true })).toBeVisible();
+  await expect(limit.getByText("20", { exact: true })).toBeVisible();
+  await limit.locator(".spg-dropdown").click();
+  const choices = page.locator(".sv-popup__container:visible").last();
+  await expect(choices.getByRole("option")).toHaveText(Array.from({ length: 20 }, (_, index) => String(index + 1)));
+  await limit.getByRole("combobox").fill("19");
+  await expect(choices.getByRole("option")).toHaveText(["19"]);
+  await choices.getByRole("option", { name: "19", exact: true }).click({ timeout: 5_000 });
+  const save = page.getByRole("button", { name: "Сохранить форму", exact: true });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => app.form.schema.pages[0].elements[0]).toMatchObject({ name: "attachment", maxFiles: 19 });
+});
+
 for (const theme of ["sand", "graphite"]) {
   test(`${theme}: the card edge has a usable native resize target`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -66,7 +90,7 @@ for (const theme of ["sand", "graphite"]) {
     })).toBeLessThan(1);
     await header.getByRole("button", { name: "Скрыть панель", exact: true }).click();
     await expect(card).toBeHidden();
-    await page.getByRole("button", { name: "Настройки опроса", exact: true }).click();
+    await page.getByRole("button", { name: "Свойства формы", exact: true }).click();
     await expect(card).toBeVisible();
     await pageFits(page);
     expect(app.pageErrors).toEqual([]);
@@ -112,7 +136,7 @@ for (const theme of ["sand", "graphite"]) {
     await search.fill("");
     await expect(grid.locator(".spg-question--highlighted")).toHaveCount(0);
     await expand(grid, "Общие");
-    const title = grid.getByRole("textbox", { name: "Название опроса", exact: true });
+    const title = grid.getByRole("textbox", { name: "Название формы", exact: true });
     await title.fill("Проверка плавающей панели");
     await title.press("Tab");
     await expect(page.locator(".svc-designer-header")).toContainText("Проверка плавающей панели");
@@ -130,7 +154,7 @@ for (const theme of ["sand", "graphite"]) {
     await popupUsable(language);
     await language.getByText("English", { exact: true }).click();
     await expect(grid.locator('[data-name="locale"] .spg-dropdown')).toContainText("English");
-    await grid.getByRole("button", { name: "Обзор", exact: true }).click();
+    await grid.getByRole("button", { name: "Форма", exact: true }).click();
     const overview = page.locator(".sv-popup__container:visible").last();
     await popupUsable(overview);
     await overview.getByText("Способ связи", { exact: true }).click();
@@ -177,7 +201,7 @@ for (const theme of ["sand", "graphite"]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/builder/${app.formId}`);
       await expect(page.locator(".svc-creator--mobile")).toBeVisible();
-      await page.getByRole("button", { name: "Настройки опроса", exact: true }).click();
+      await page.getByRole("button", { name: "Свойства формы", exact: true }).click();
       await expect(grid).toBeVisible();
       await expect.poll(() => card.evaluate(el => {
         const r = el.getBoundingClientRect();
@@ -189,7 +213,7 @@ for (const theme of ["sand", "graphite"]) {
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(844 - 4);
       await expect(card).toHaveCSS("border-radius", "16px");
       await expand(grid, "Общие");
-      await expect(grid.getByRole("textbox", { name: "Название опроса", exact: true })).toBeVisible();
+      await expect(grid.getByRole("textbox", { name: "Название формы", exact: true })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`mobile-${theme}-${width}.png`) });
       await grid.getByRole("button", { name: "Скрыть панель", exact: true }).click();
       await expect(grid).toBeHidden();
@@ -224,7 +248,7 @@ for (const [type, responseCount] of [["text", 0], ["phone", 1]] as const) {
     await expand(grid, "Общие");
     await title.fill("Для связи");
     await title.press("Tab");
-    await page.getByRole("button", { name: "Сохранить опрос", exact: true }).click();
+    await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
     await expect.poll(() => app.form.schema.pages[0].elements[0]).toMatchObject({ ...question, title: "Для связи" });
   });
 }

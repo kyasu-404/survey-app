@@ -53,8 +53,8 @@ test("a failed save shows one helpful message and can be retried with the edited
   const grid = page.locator(".svc-side-bar__container");
   const general = grid.getByRole("button", { name: "Общие", exact: true });
   if (await general.getAttribute("aria-expanded") !== "true") await general.click();
-  const title = grid.getByRole("textbox", { name: "Название опроса", exact: true });
-  const save = page.getByRole("button", { name: "Сохранить опрос", exact: true });
+  const title = grid.getByRole("textbox", { name: "Название формы", exact: true });
+  const save = page.getByRole("button", { name: "Сохранить форму", exact: true });
   await title.fill("Название после правки");
   await title.press("Tab");
   await save.click();
