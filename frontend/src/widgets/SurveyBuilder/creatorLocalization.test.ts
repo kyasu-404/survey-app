@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { editorLocalization } from "survey-creator-core";
+import { Model, type QuestionMatrixDropdownModel, type QuestionMultipleTextModel } from "survey-core";
+import { editorLocalization, PropertyGridModel } from "survey-creator-core";
+import { registerCustomSurveyQuestionTypes } from "../../entities/survey/model/surveyQuestionTypes";
 import { configureCreatorLocalization } from "./creatorLocalization";
 
 describe("Russian Creator localization", () => {
@@ -41,5 +43,31 @@ describe("Russian Creator localization", () => {
         boxShadowBlur: "Размытие",
       },
     });
+  });
+
+  it("uses the same input placeholder label across the property grid", () => {
+    configureCreatorLocalization();
+    registerCustomSurveyQuestionTypes();
+    const types = [
+      "dropdown", "organization", "text", "comment", "tagbox", "matrixdropdown", "matrixdynamic",
+      "number", "integer", "date", "time", "datetime", "email",
+    ];
+    const survey = new Model({ elements: [
+      ...types.map(type => ({ type, name: type })),
+      { type: "multipletext", name: "fields", items: [{ name: "field" }] },
+      { type: "matrixdropdown", name: "matrix", columns: ["text", "dropdown", "tagbox"].map(
+        cellType => ({ name: cellType, cellType }),
+      ) },
+    ] });
+    const fields = survey.getQuestionByName("fields") as QuestionMultipleTextModel;
+    const matrix = survey.getQuestionByName("matrix") as QuestionMatrixDropdownModel;
+    const objects = [...types.map(type => survey.getQuestionByName(type)), ...fields.items, ...matrix.columns];
+
+    for (const object of objects) {
+      const grid = new PropertyGridModel(object);
+      expect(grid.survey.getQuestionByName("placeholder")?.title, object.name).toBe("Подсказка в поле ввода");
+      grid.survey.dispose();
+    }
+    survey.dispose();
   });
 });
