@@ -29,6 +29,14 @@ describe("file questions", () => {
 });
 
 describe("organization questions", () => {
+  it("uses the default placeholder on a newly added question", () => {
+    registerCustomSurveyQuestionTypes();
+    const survey = new Model();
+    const question = survey.addNewPage("page1").addNewQuestion("organization", "org") as QuestionCustomModel;
+    expect((question.contentQuestion as QuestionDropdownModel).placeholder).toBe("Номер или название");
+    survey.dispose();
+  });
+
   it.each([
     ["missing", {}, "Номер или название"],
     ["empty", { placeholder: "" }, "Номер или название"],
@@ -41,6 +49,23 @@ describe("organization questions", () => {
     const question = survey.getQuestionByName("org") as QuestionCustomModel;
     expect((question.contentQuestion as QuestionDropdownModel).placeholder).toBe(expected);
     survey.dispose();
+  });
+
+  it("round-trips an edited placeholder and restores the default when cleared", () => {
+    registerCustomSurveyQuestionTypes();
+    const survey = new Model({ elements: [{ type: "organization", name: "org" }] });
+    const question = survey.getQuestionByName("org") as QuestionCustomModel;
+    const dropdown = question.contentQuestion as QuestionDropdownModel;
+    dropdown.placeholder = "Введите название школы";
+    const schema = survey.toJSON() as SurveySchema;
+    expect(schema.pages[0].elements[0]).toMatchObject({ placeholder: "Введите название школы" });
+    const restored = new Model(schema);
+    const restoredDropdown = (restored.getQuestionByName("org") as QuestionCustomModel).contentQuestion as QuestionDropdownModel;
+    expect(restoredDropdown.placeholder).toBe("Введите название школы");
+    restoredDropdown.placeholder = "";
+    expect(restoredDropdown.placeholder).toBe("Номер или название");
+    survey.dispose();
+    restored.dispose();
   });
 });
 

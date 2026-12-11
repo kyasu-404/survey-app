@@ -24,6 +24,67 @@ test("uses the same organization placeholder in the builder and both previews fo
   await expect(page.getByRole("combobox", { name: "Организация" })).toHaveAttribute("placeholder", "Номер или название");
 });
 
+test("saves the organization placeholder edited in General and displays it in every form mode", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const organization = { type: "organization", name: "org", title: "Организация" };
+  const placeholder = "Введите название школы";
+  const { form, formId } = await openSurveyApp(page, {
+    responseCount: 1, responseData: [{ name: "Ответ 1" }], elements: [organization],
+  });
+  await page.goto(`/builder/${formId}`);
+  const edit = page.getByRole("button", { name: "Редактировать безопасно", exact: true });
+  await edit.click();
+  const question = page.locator('.svc-creator [data-name="org"]');
+  await page.locator(".svc-question__content").filter({ has: page.locator('[data-name="org"]') }).click();
+
+  const grid = page.locator(".svc-side-bar__container");
+  const general = grid.getByRole("button", { name: "Общие", exact: true });
+  if (await general.getAttribute("aria-expanded") !== "true") await general.click();
+  const editor = grid.getByRole("group", { name: "Общие", exact: true })
+    .getByRole("textbox", { name: "Подсказка в поле ввода", exact: true });
+  await expect(editor).toHaveValue("Номер или название");
+  await editor.fill(placeholder);
+  await editor.press("Tab");
+  await expect(question.getByPlaceholder(placeholder, { exact: true })).toBeVisible();
+
+  await page.getByText("Превью", { exact: true }).click();
+  await expect(page.getByTestId("builder-preview-tab").getByPlaceholder(placeholder, { exact: true })).toBeVisible();
+  await page.locator("#tab-designer").click();
+  await page.getByRole("button", { name: "Сохранить форму", exact: true }).click();
+  await expect.poll(() => form.schema.pages[0].elements[0]).toMatchObject({ ...organization, placeholder });
+
+  await page.goto(`/builder/${formId}`);
+  await edit.click();
+  await expect(question.getByPlaceholder(placeholder, { exact: true })).toBeVisible();
+
+  await page.goto(`/form/${formId}`);
+  const renderer = page.locator(".survey-renderer");
+  await expect(renderer.getByRole("combobox", { name: organization.title })).toHaveAttribute("placeholder", placeholder);
+  await page.route("**/list_forms_keyset*", route => route.fulfill({ json: [form] }));
+  await page.goto("/dashboard/my");
+  await page.locator(".dashboard-form-card").first().click();
+  await expect(renderer.getByPlaceholder(placeholder, { exact: true })).toBeVisible();
+
+  for (const renderMode of ["preview-navigable", "readonly-static"]) {
+    await page.evaluate(mode => history.replaceState({
+      ...history.state, usr: { ...history.state.usr, renderMode: mode },
+    }, ""), renderMode);
+    await page.reload();
+    await expect(renderer.getByText(placeholder, { exact: true })).toBeVisible();
+  }
+
+  await page.goto(`/dashboard/forms/${formId}/responses`);
+  await page.locator(".responses-table").getByRole("button", { name: /^Открыть Ответ/ }).click();
+  await expect(renderer.getByText(placeholder, { exact: true })).toBeVisible();
+
+  const template = { ...form, id: "40000000-0000-4000-8000-000000000001", title: "Шаблон с организацией", form_type: "template" };
+  await page.route("**/list_forms_keyset*", route => route.fulfill({ json: [template] }));
+  await page.route("**/rest/v1/forms?*", route => route.fulfill({ json: template }));
+  await page.goto("/templates");
+  await page.getByRole("button", { name: "Открыть превью шаблона Шаблон с организацией", exact: true }).click();
+  await expect(renderer.getByText(placeholder, { exact: true })).toBeVisible();
+});
+
 test("preview keeps files local, allows required-file navigation and returns to the same filtered list position", async ({ page }, testInfo) => {
   const { pageErrors } = await openSurveyApp(page, { responseCount: 0, pages: [
     { name: "upload", elements: [{ type: "file", name: "attachment", title: "Обязательный файл", isRequired: true, needConfirmRemoveFile: false }] },

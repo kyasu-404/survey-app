@@ -1,4 +1,4 @@
-import { ComponentCollection, Serializer, type Question, type QuestionCustomModel, type QuestionDropdownModel } from "survey-core";
+import { ComponentCollection, Serializer, type LocalizableString, type Question, type QuestionCustomModel, type QuestionDropdownModel } from "survey-core";
 import { DEFAULT_ORGANIZATION_QUESTION_TITLE } from "../../organization/model";
 
 const organizationPlaceholder = "Номер или название";
@@ -46,6 +46,7 @@ export type QuestionTypeDefinition = {
   category: "basic" | "advanced";
   questionJSON?: Record<string, unknown>;
   defaultQuestionTitle?: string;
+  onCreated?: (question: Question) => void;
   onLoaded?: (question: Question) => void;
 };
 
@@ -108,16 +109,22 @@ export const QUESTION_TYPE_DEFINITIONS: QuestionTypeDefinition[] = [
     iconName: "icon-dropdown",
     title: DEFAULT_ORGANIZATION_QUESTION_TITLE,
     category: "basic",
+    onCreated: question => {
+      // Properties in questionJSON are hidden and excluded from serialization by SurveyJS.
+      const { locPlaceholder } = (question as QuestionCustomModel).contentQuestion as
+        QuestionDropdownModel & { locPlaceholder: LocalizableString };
+      locPlaceholder.defaultValue = organizationPlaceholder;
+      locPlaceholder.localizationName = "";
+    },
     onLoaded: question => {
       const dropdown = (question as QuestionCustomModel).contentQuestion as QuestionDropdownModel;
-      if (!dropdown.placeholder || /^Начните вводить название(?:…|\.\.\.)$/u.test(dropdown.placeholder)) {
+      if (/^Начните вводить название(?:…|\.\.\.)$/u.test(dropdown.placeholder)) {
         dropdown.placeholder = organizationPlaceholder;
       }
     },
     questionJSON: {
       type: "dropdown",
       title: DEFAULT_ORGANIZATION_QUESTION_TITLE,
-      placeholder: organizationPlaceholder,
       searchEnabled: true,
       choices: [],
       titleLocation: "top",
@@ -342,6 +349,7 @@ export function registerCustomSurveyQuestionTypes() {
       questionJSON: definition.questionJSON,
       defaultQuestionTitle: definition.defaultQuestionTitle,
       inheritBaseProps: definition.name !== "sectiontitle",
+      onCreated: definition.onCreated,
       onLoaded: definition.onLoaded,
     });
   });

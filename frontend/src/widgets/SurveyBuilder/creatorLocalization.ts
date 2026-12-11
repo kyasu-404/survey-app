@@ -38,6 +38,7 @@ export function configureCreatorLocalization() {
     pe: {
       ...pe,
       survey: { ...pe.survey, title: "Название формы", description: "Описание формы", readOnly: "Форма только для чтения" },
+      placeholder: "Подсказка в поле ввода",
       surveyTitlePlaceholder: "Введите заголовок формы",
       surveyDescriptionPlaceholder: "Кому нужно заполнить форму и что подготовить",
       questionsOnPageMode: "Размещение вопросов",
